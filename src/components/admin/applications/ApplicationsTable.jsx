@@ -8,6 +8,7 @@ import {
 } from "@heroicons/react/20/solid";
 import { PROJECT_TYPES } from "@config/applicationForm";
 import { APPLICATION_STATUSES } from "@data";
+import { formatScore } from "@utils/applicationRatings";
 import { formatDate, fullName, StatusBadge } from "./applicationUi";
 
 const answersOf = (a) => a.answers ?? {};
@@ -37,6 +38,12 @@ const roles = (a) =>
   Array.isArray(answersOf(a).roles) ? answersOf(a).roles : [];
 
 const text = (v) => (v ? String(v).toLowerCase() : null);
+
+// Rows get a `rating` summary from the page (see utils/applicationRatings).
+const pair = (soft, hard) =>
+  soft == null && hard == null
+    ? null
+    : `${formatScore(soft) || "–"} · ${formatScore(hard) || "–"}`;
 
 /**
  * `sortValue` returns a string/number (null = empty, always sorted last).
@@ -118,6 +125,40 @@ export const APPLICATION_COLUMNS = [
       ),
   },
   {
+    key: "myRating",
+    label: "Mine",
+    title: "Your rating: soft · hard skills",
+    className: "text-right",
+    sortValue: (a) => {
+      const m = a.rating?.mine;
+      if (!m) return null;
+      return [m.soft_skill_score, m.hard_skill_score]
+        .filter((v) => v != null)
+        .reduce((sum, v, _i, arr) => sum + v / arr.length, 0);
+    },
+    render: (a) => {
+      const m = a.rating?.mine;
+      const scores = m && pair(m.soft_skill_score, m.hard_skill_score);
+      return scores ?? <span className="text-white/35">-</span>;
+    },
+  },
+  {
+    key: "avgRating",
+    label: "Average",
+    title: "Average of all ratings: soft · hard skills (number of ratings)",
+    className: "text-right",
+    sortValue: (a) => a.rating?.avgOverall ?? null,
+    render: (a) =>
+      a.rating?.count ? (
+        <span>
+          <span className="text-white">{pair(a.rating.avgSoft, a.rating.avgHard)}</span>
+          <span className="text-white/40"> ({a.rating.count})</span>
+        </span>
+      ) : (
+        <span className="text-white/35">-</span>
+      ),
+  },
+  {
     key: "created_at",
     label: "Submitted",
     sortValue: (a) => a.created_at ?? null,
@@ -166,7 +207,7 @@ export default function ApplicationsTable({
 }) {
   return (
     <div className="card-surface overflow-x-auto">
-      <table className="w-full min-w-[960px] border-collapse text-left text-sm">
+      <table className="w-full min-w-[1120px] border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-white/10 text-xs text-white/55">
             <th scope="col" className="w-10 px-3 py-2.5">
@@ -194,6 +235,7 @@ export default function ApplicationsTable({
                 >
                   <button
                     type="button"
+                    title={col.title}
                     onClick={() => onSort(col.key)}
                     className={clsx(
                       "inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",

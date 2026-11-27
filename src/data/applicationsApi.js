@@ -175,3 +175,92 @@ export async function adminGetApplicationCvUrl(cvPath, expiresInSeconds = 300) {
 
   return data?.signedUrl ?? "";
 }
+
+/* -------------------------------------------------------
+   RATINGS (CV screening) - migration 0009.
+   One rating per reviewer per application; the database fills in the
+   reviewer. Today admins only; later: per-area permissions.
+------------------------------------------------------- */
+
+export const RATING_SCALE = [1, 2, 3, 4, 5];
+
+const RATING_SELECT = `
+  id,
+  application_id,
+  reviewer_id,
+  reviewer_name,
+  soft_skill_score,
+  hard_skill_score,
+  comment,
+  updated_at
+`;
+
+/**
+ * Every rating the current user may see, plus their own user id so the UI
+ * can tell "my rating" apart from the others.
+ * @returns {Promise<{ myUserId: string, ratings: Array<object> }>}
+ */
+export async function adminFetchApplicationRatings() {
+  const [{ data: sessionData }, { data, error }] = await Promise.all([
+    supabase.auth.getSession(),
+    supabase
+      .from("application_ratings")
+      .select(RATING_SELECT)
+      .order("updated_at", { ascending: true }),
+  ]);
+
+  if (error) {
+    logger.error("Error loading application ratings:", error);
+    throw error;
+  }
+
+  return {
+    myUserId: sessionData?.session?.user?.id ?? "",
+    ratings: data ?? [],
+  };
+}
+
+/**
+ * Create or update the current user's rating of one application.
+ * @param {string} applicationId
+ * @param {{ softSkillScore: number|null, hardSkillScore: number|null, comment: string }} rating
+ * @returns {Promise<object>} the saved rating
+ */
+export async function adminSaveMyApplicationRating(
+  applicationId,
+  { softSkillScore, hardSkillScore, comment },
+) {
+  const { data, error } = await supabase
+    .from("application_ratings")
+    .upsert(
+      {
+        application_id: applicationId,
+        soft_skill_score: softSkillScore ?? null,
+        hard_skill_score: hardSkillScore ?? null,
+        comment: comment?.trim() || null,
+      },
+      { onConflict: "application_id,reviewer_id" },
+    )
+    .select(RATING_SELECT)
+    .single();
+
+  if (error) {
+    logger.error("Error saving application rating:", error);
+    throw error;
+  }
+
+  return data;
+}
+
+/** Delete one of the current user's ratings. */
+export async function adminDeleteMyApplicationRating(ratingId) {
+  const { error } = await supabase
+    .from("application_ratings")
+    .delete()
+    .eq("id", ratingId);
+
+  if (error) {
+    logger.error("Error deleting application rating:", error);
+    throw error;
+  }
+}

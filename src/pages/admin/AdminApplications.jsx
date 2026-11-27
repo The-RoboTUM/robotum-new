@@ -16,6 +16,7 @@ import AdminPagination from "@components/admin/AdminPagination";
 import Button from "@components/ui/Button";
 import { MemberFilterChips } from "@components/admin/members/memberUi";
 import ApplicationDetail from "@components/admin/applications/ApplicationDetail";
+import RatingPanel from "@components/admin/applications/RatingPanel";
 import ApplicationsTable, {
   sortApplications,
 } from "@components/admin/applications/ApplicationsTable";
@@ -27,16 +28,41 @@ import { PROJECT_TYPES, ROLES, SKILL_AREAS } from "@config/applicationForm";
 import { useAsyncData } from "@hooks/useAsyncData";
 import { useClientPagination } from "@hooks/useClientPagination";
 import {
+  adminDeleteMyApplicationRating,
+  adminFetchApplicationRatings,
   adminFetchApplications,
+  adminSaveMyApplicationRating,
   adminSetApplicationsStatus,
   adminSetApplicationStatus,
   APPLICATION_STATUSES,
 } from "@data";
 import { applicationsToCsv } from "@utils/applicationExport";
+import {
+  EMPTY_RATING_SUMMARY,
+  summariseRatings,
+} from "@utils/applicationRatings";
 import { downloadCsv } from "@utils/csv";
 
 const ALL = "__all";
 const DEFAULT_SORT = { key: "created_at", dir: "desc" };
+const MY_RATING_OPTIONS = [
+  { value: ALL, label: "All" },
+  { value: "todo", label: "Not rated by me" },
+  { value: "done", label: "Rated by me" },
+];
+
+// Ratings table missing (migration 0009 not run yet) - page still works.
+async function fetchRatingsSafe() {
+  try {
+    return { ...(await adminFetchApplicationRatings()), unavailable: false };
+  } catch (err) {
+    const missing = /application_ratings|does not exist|schema cache/i.test(
+      String(err?.message ?? ""),
+    );
+    if (missing) return { myUserId: "", ratings: [], unavailable: true };
+    throw err;
+  }
+}
 
 function matchesQuery(app, query) {
   const q = query.trim().toLowerCase();
@@ -86,6 +112,7 @@ export default function AdminApplications() {
   const [skillFilter, setSkillFilter] = useState(ALL);
   const [projectTypeFilter, setProjectTypeFilter] = useState(ALL);
   const [roleFilter, setRoleFilter] = useState(ALL);
+  const [myRatingFilter, setMyRatingFilter] = useState(ALL);
   const [sort, setSort] = useState(DEFAULT_SORT);
 
   const [checkedIds, setCheckedIds] = useState(() => new Set());
@@ -93,8 +120,10 @@ export default function AdminApplications() {
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
-  // Local edits on top of the loaded list (status changes).
+  // Local edits on top of the loaded data (status changes, ratings;
+  // a rating id mapped to null = deleted).
   const [updates, setUpdates] = useState({});
+  const [ratingUpdates, setRatingUpdates] = useState({});
 
   const { data, loading, error } = useAsyncData(adminFetchApplications, [], {
     initialData: [],
@@ -102,9 +131,31 @@ export default function AdminApplications() {
       "Failed to load applications. Has migration 0008 been run in Supabase?",
   });
 
+  const {
+    data: ratingData,
+    loading: ratingsLoading,
+    error: ratingsError,
+  } = useAsyncData(fetchRatingsSafe, [], {
+    initialData: { myUserId: "", ratings: [], unavailable: false },
+    errorMessage: "Failed to load ratings.",
+  });
+
+  const ratingSummaries = useMemo(() => {
+    const loaded = (ratingData?.ratings ?? []).filter(
+      (r) => !(r.id in ratingUpdates),
+    );
+    const edited = Object.values(ratingUpdates).filter(Boolean);
+    return summariseRatings([...loaded, ...edited], ratingData?.myUserId);
+  }, [ratingData, ratingUpdates]);
+
+  // Each row carries its rating summary (used by the table, filters, CSV).
   const applications = useMemo(
-    () => (data ?? []).map((a) => updates[a.id] ?? a),
-    [data, updates],
+    () =>
+      (data ?? []).map((a) => ({
+        ...(updates[a.id] ?? a),
+        rating: ratingSummaries[a.id] ?? EMPTY_RATING_SUMMARY,
+      })),
+    [data, updates, ratingSummaries],
   );
 
   // Rounds, newest first (the list is loaded newest first).
@@ -125,10 +176,20 @@ export default function AdminApplications() {
           (projectTypeFilter === ALL || ans.projectType === projectTypeFilter) &&
           (roleFilter === ALL ||
             (Array.isArray(ans.roles) && ans.roles.includes(roleFilter))) &&
+          (myRatingFilter === ALL ||
+            (myRatingFilter === "done") === Boolean(a.rating.mine)) &&
           matchesQuery(a, query)
         );
       }),
-    [applications, activeRound, skillFilter, projectTypeFilter, roleFilter, query],
+    [
+      applications,
+      activeRound,
+      skillFilter,
+      projectTypeFilter,
+      roleFilter,
+      myRatingFilter,
+      query,
+    ],
   );
 
   const statusOptions = useMemo(
@@ -183,7 +244,8 @@ export default function AdminApplications() {
     statusFilter !== ALL ||
     skillFilter !== ALL ||
     projectTypeFilter !== ALL ||
-    roleFilter !== ALL;
+    roleFilter !== ALL ||
+    myRatingFilter !== ALL;
 
   const resetFilters = () => {
     setQuery("");
@@ -191,6 +253,7 @@ export default function AdminApplications() {
     setSkillFilter(ALL);
     setProjectTypeFilter(ALL);
     setRoleFilter(ALL);
+    setMyRatingFilter(ALL);
     resetPage();
     setCheckedIds(new Set());
   };
@@ -293,6 +356,37 @@ export default function AdminApplications() {
     }
   };
 
+  const saveRating = async (draft, { next }) => {
+    const goNext = () => next && nextApp && open(nextApp.id);
+    if (!draft) return goNext();
+    setSaving(true);
+    clearMessages();
+    try {
+      const row = await adminSaveMyApplicationRating(selected.id, draft);
+      setRatingUpdates((prev) => ({ ...prev, [row.id]: row }));
+      if (next && nextApp) open(nextApp.id);
+      else setSuccessMsg("Rating saved.");
+    } catch {
+      setActionError("Couldn't save your rating. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteRating = async (ratingId) => {
+    setSaving(true);
+    clearMessages();
+    try {
+      await adminDeleteMyApplicationRating(ratingId);
+      setRatingUpdates((prev) => ({ ...prev, [ratingId]: null }));
+      setSuccessMsg("Rating deleted.");
+    } catch {
+      setActionError("Couldn't delete your rating. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const exportRows = checkedVisible.length ? checkedVisible : visible;
   const exportCsv = () => {
     const date = new Date().toLocaleDateString("sv-SE"); // 2026-11-27
@@ -303,7 +397,7 @@ export default function AdminApplications() {
   if (selectedId) {
     return (
       <AdminLayout title="Applications">
-        <AdminBanner message={error || actionError} />
+        <AdminBanner message={error || ratingsError || actionError} />
         <AdminBanner message={successMsg} tone="success" />
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -340,23 +434,46 @@ export default function AdminApplications() {
           )}
         </div>
 
-        <div className="card-surface p-5 sm:p-8">
-          {selected ? (
-            <ApplicationDetail
-              key={selected.id}
-              app={selected}
-              onStatusChange={changeStatus}
-              savingStatus={saving}
-              onError={setActionError}
-            />
-          ) : (
+        {selected ? (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+            <div className="card-surface min-w-0 p-5 sm:p-8">
+              <ApplicationDetail
+                key={selected.id}
+                app={selected}
+                onStatusChange={changeStatus}
+                savingStatus={saving}
+                onError={setActionError}
+              />
+            </div>
+            <aside
+              aria-label="CV screening"
+              className="card-surface p-5 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto"
+            >
+              {ratingsLoading ? (
+                <p className="text-sm text-white/60">Loading ratings…</p>
+              ) : (
+                <RatingPanel
+                  // Fresh form per application / after the first save.
+                  key={`${selected.id}:${selected.rating.mine?.id ?? "new"}`}
+                  summary={selected.rating}
+                  onSave={saveRating}
+                  onDelete={deleteRating}
+                  saving={saving}
+                  hasNext={Boolean(nextApp)}
+                  ratingsUnavailable={ratingData?.unavailable}
+                />
+              )}
+            </aside>
+          </div>
+        ) : (
+          <div className="card-surface p-5 sm:p-8">
             <p className="text-sm text-white/60">
               {loading
                 ? "Loading application…"
                 : "This application wasn't found - it may have been deleted."}
             </p>
-          )}
-        </div>
+          </div>
+        )}
       </AdminLayout>
     );
   }
@@ -367,14 +484,14 @@ export default function AdminApplications() {
       title="Applications"
       description="Applications submitted through the form on /join/apply. Click a column to sort, a row to open it."
     >
-      <AdminBanner message={error || actionError} />
+      <AdminBanner message={error || ratingsError || actionError} />
       <AdminBanner message={successMsg} tone="success" />
 
       <AdminListHeader title="Applications" count={visible.length} />
 
       {/* Filters */}
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="flex flex-col gap-1 sm:col-span-2 lg:col-span-1">
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <div className="flex flex-col gap-1">
           <label htmlFor="application-search" className="text-xs text-white/60">
             Search
           </label>
@@ -426,6 +543,13 @@ export default function AdminApplications() {
             { value: ALL, label: "All roles" },
             ...ROLES.map((r) => ({ value: r, label: r })),
           ]}
+        />
+        <FilterSelect
+          id="application-my-rating"
+          label="My rating"
+          value={myRatingFilter}
+          onChange={onFilter(setMyRatingFilter)}
+          options={MY_RATING_OPTIONS}
         />
       </div>
 
