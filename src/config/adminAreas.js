@@ -1,7 +1,7 @@
 // src/config/adminAreas.js
 // The admin pages and the access area (public.access_area, migration 0006)
 // each one belongs to. `area` must match an access_area enum value: the
-// database decides who may read/write it (access_grants + RLS, migration 0008);
+// database decides who may read/write it (access_grants + RLS, migration 0009);
 // this list only maps pages onto those areas for navigation and UI gating.
 // A new admin page = add the enum value in SQL, then add a row here.
 export const ADMIN_AREAS = [

@@ -63,7 +63,7 @@ function conditionLabel(condition) {
 }
 
 export default function AdminInventory() {
-  // Read-only users can browse items and loans; RLS (migration 0008) blocks writes anyway.
+  // Read-only users can browse items and loans; RLS (migration 0009) blocks writes anyway.
   const { canWrite } = useAdminAccess();
   const [items, setItems] = useState([]);
   const [loans, setLoans] = useState([]);

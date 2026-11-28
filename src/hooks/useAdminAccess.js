@@ -4,7 +4,7 @@
 // pages and admin components read them here.
 //
 // This only shapes the UI (hide/disable controls). The real enforcement is
-// RLS in the database (migration 0008) - never rely on these checks alone.
+// RLS in the database (migration 0009) - never rely on these checks alone.
 import { createContext, useContext } from "react";
 
 const NO_ACCESS = { isAdmin: false, areas: {}, currentArea: null };
