@@ -2,7 +2,7 @@
 // "CV screening" tab of /admin/recruitment (hard-skill reviews for now).
 // "Screener mode" shows what a screener sees; "Manage" distributes the CVs.
 // The switch only changes the view - the database decides who may do what
-// (today: admins only; see migration 0010).
+// (today: admins only; see migration 0011).
 import { useSearchParams } from "react-router-dom";
 import ManageView from "./screening/ManageView";
 import ScreenerView from "./screening/ScreenerView";

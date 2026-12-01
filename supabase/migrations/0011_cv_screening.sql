@@ -1,9 +1,9 @@
 -- CV screening (hard-skill review) for /admin/recruitment?tab=screening.
 --
--- Run once in the Supabase SQL editor, after 0008. Safe to re-run:
+-- Run once in the Supabase SQL editor, after 0010_applications. Safe to re-run:
 -- everything is "if not exists" / "create or replace" / drop+create.
 -- Adds NEW tables and functions only. Existing tables and their access rules
--- (applications, application_ratings, the CV bucket) are not touched.
+-- (applications, the CV bucket) are not touched.
 --
 -- What it sets up:
 --   1. screening_can_screen() / screening_can_manage() - the ONLY permission

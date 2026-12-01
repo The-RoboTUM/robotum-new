@@ -8,13 +8,13 @@
 //
 // STATUS: draft. `submissionEnabled` is true: answers + CV are saved to
 // Supabase (table `applications`, private bucket `applications-cv`; set up
-// by supabase/migrations/0008_applications.sql). false = preview only.
+// by supabase/migrations/0010_applications.sql). false = preview only.
 // `liveOnSite` is false, so /join/apply only exists in local development
 // (npm run dev) - on robotum.info the URL shows the 404 page.
 // `useOwnForm` decides whether the "Apply" buttons on /join point here
 // (true) or to the Google Form in src/config/applications.js (false).
 //
-// TO GO LIVE: run migration 0008 in Supabase, then liveOnSite → true and
+// TO GO LIVE: run migration 0010 in Supabase, then liveOnSite → true and
 // useOwnForm → true. Commit + redeploy.
 // ─────────────────────────────────────────────────────────────────────────
 
@@ -22,7 +22,7 @@ export const applicationForm = {
   path: "/join/apply",
   liveOnSite: false, // ← false = page only exists locally (npm run dev)
   useOwnForm: false, // ← flip to true once submissions are saved
-  submissionEnabled: true, // ← sends to Supabase (needs migration 0008)
+  submissionEnabled: true, // ← sends to Supabase (needs migration 0010)
   draftStorageKey: "robotum-application-draft-v1",
   targetWords: 150, // guidance shown under long answers
   maxWords: 250, // hard limit per long answer

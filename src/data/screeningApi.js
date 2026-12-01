@@ -2,11 +2,11 @@ import { supabase } from "@lib/supabaseClient";
 import { logger } from "@utils/logger";
 
 // CV screening for /admin/recruitment?tab=screening.
-// Database setup: supabase/migrations/0010_cv_screening.sql.
+// Database setup: supabase/migrations/0011_cv_screening.sql.
 // Who may do what is decided in the database (screening_can_screen /
 // screening_can_manage, today: admins only).
 
-/** True when the error means migration 0010 hasn't been applied yet. */
+/** True when the error means migration 0011 hasn't been applied yet. */
 export function isScreeningSetupMissing(error) {
   const msg = String(error?.message ?? "");
   return (

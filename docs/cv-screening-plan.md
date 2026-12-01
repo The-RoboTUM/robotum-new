@@ -78,9 +78,8 @@ applied, because her access work plugs into it.
 - **`application_round_state`**: per round `ratings_locked_at`,
   `decisions_released_at`, `blind_screening` (bool).
 
-The existing `application_ratings` table (migration 0009, soft/hard 1-5) only
-holds test data. It stays in place, but the new UI stops using it. Remove it
-once the new reviews are live.
+The earlier simple rating (`application_ratings`, soft/hard 1-5) was never
+applied to the database and has been removed; screening uses these tables only.
 
 ## 4. Assignment logic
 

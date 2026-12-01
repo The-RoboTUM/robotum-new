@@ -9,7 +9,6 @@ import {
   WORK_QUESTIONS,
 } from "@config/applicationForm";
 import { APPLICATION_STATUSES } from "@data";
-import { formatScore } from "@utils/applicationRatings";
 import { toCsv } from "@utils/csv";
 
 const labelOf = (options, value) =>
@@ -82,18 +81,6 @@ const COLUMNS = [
   { label: "Second skill: project", value: (r) => ans(r).secondSkillStory },
   { label: "CV uploaded", value: (r) => (r.cv_path ? "Yes" : "No") },
   { label: "Links", value: (r) => ans(r).links },
-  // `rating` is the summary the admin page attaches to each row.
-  { label: "Number of ratings", value: (r) => r.rating?.count ?? 0 },
-  { label: "Avg soft skills", value: (r) => formatScore(r.rating?.avgSoft) },
-  { label: "Avg hard skills", value: (r) => formatScore(r.rating?.avgHard) },
-  {
-    label: "Rating comments",
-    value: (r) =>
-      (r.rating?.all ?? [])
-        .filter((x) => x.comment)
-        .map((x) => `${x.reviewer_name || "Reviewer"}: ${x.comment}`)
-        .join("\n\n"),
-  },
   { label: "Application ID", value: (r) => r.id },
 ];
 

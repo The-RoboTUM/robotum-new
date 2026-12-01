@@ -95,7 +95,7 @@ export function SetupMissing() {
   return (
     <div className="card-inset p-6 text-sm text-white/70">
       CV screening isn&apos;t set up in the database yet. Run migration{" "}
-      <code className="text-white">0010_cv_screening.sql</code> in the Supabase
+      <code className="text-white">0011_cv_screening.sql</code> in the Supabase
       SQL editor, then reload this page.
     </div>
   );
