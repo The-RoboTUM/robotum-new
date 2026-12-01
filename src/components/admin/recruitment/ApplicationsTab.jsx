@@ -1,4 +1,5 @@
-// src/pages/admin/AdminApplications.jsx
+// src/components/admin/recruitment/ApplicationsTab.jsx
+// "Applications" tab of /admin/recruitment (AdminRecruitment adds the layout).
 // Membership applications from /join/apply as a sortable table (filters,
 // bulk status change, CSV export). Clicking a row opens the full application;
 // it lives in ?id= so a link or reload opens the same one, and
@@ -9,7 +10,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowDownTrayIcon, ArrowLeftIcon } from "@heroicons/react/24/outline";
-import AdminLayout from "@components/admin/AdminLayout";
 import AdminBanner from "@components/admin/AdminBanner";
 import AdminListHeader from "@components/admin/AdminListHeader";
 import AdminPagination from "@components/admin/AdminPagination";
@@ -100,7 +100,7 @@ function FilterSelect({ id, label, value, onChange, options }) {
   );
 }
 
-export default function AdminApplications() {
+export default function ApplicationsTab() {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get("id");
   const listScrollY = useRef(0);
@@ -396,7 +396,7 @@ export default function AdminApplications() {
   // ── Detail view ───────────────────────────────────────────────────────
   if (selectedId) {
     return (
-      <AdminLayout title="Applications">
+      <>
         <AdminBanner message={error || ratingsError || actionError} />
         <AdminBanner message={successMsg} tone="success" />
 
@@ -474,16 +474,17 @@ export default function AdminApplications() {
             </p>
           </div>
         )}
-      </AdminLayout>
+      </>
     );
   }
 
   // ── Table view ────────────────────────────────────────────────────────
   return (
-    <AdminLayout
-      title="Applications"
-      description="Applications submitted through the form on /join/apply. Click a column to sort, a row to open it."
-    >
+    <>
+      <p className="mb-4 text-sm text-white/60">
+        Applications submitted through the form on /join/apply. Click a column
+        to sort, a row to open it.
+      </p>
       <AdminBanner message={error || ratingsError || actionError} />
       <AdminBanner message={successMsg} tone="success" />
 
@@ -648,6 +649,6 @@ export default function AdminApplications() {
           <AdminPagination {...paginationProps} />
         </>
       )}
-    </AdminLayout>
+    </>
   );
 }

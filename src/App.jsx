@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Navigate, Routes, Route, useLocation } from "react-router-dom";
 import ScrollToHashElement from "@components/ui/ScrollToHashElement";
 import PageLoader from "@components/sections/common-sections/PageLoader";
 import ErrorBoundary from "@components/ErrorBoundary";
@@ -7,6 +7,13 @@ import ErrorBoundary from "@components/ErrorBoundary";
 // 🔐 Admin route guard
 import AdminRoute from "@components/admin/AdminRoute";
 import { applicationForm } from "@config/applicationForm";
+
+// /admin/applications?id=… → /admin/recruitment?tab=applications&id=…
+function OldApplicationsRedirect() {
+  const params = new URLSearchParams(useLocation().search);
+  params.set("tab", "applications");
+  return <Navigate to={`/admin/recruitment?${params}`} replace />;
+}
 
 // Lazy-load route components for better performance (code-splitting)
 const Home = lazy(() => import("@pages/Home"));
@@ -41,7 +48,7 @@ const AdminProjects = lazy(() => import("@pages/admin/AdminProjects"));
 const AdminEvents = lazy(() => import("@pages/admin/AdminEvents"));
 const AdminInventory = lazy(() => import("@pages/admin/AdminInventory"));
 const AdminMembers = lazy(() => import("@pages/admin/AdminMembers"));
-const AdminApplications = lazy(() => import("@pages/admin/AdminApplications"));
+const AdminRecruitment = lazy(() => import("@pages/admin/AdminRecruitment"));
 
 export default function App() {
   return (
@@ -82,8 +89,9 @@ export default function App() {
             <Route path="/admin/events" element={<AdminEvents />} />
             <Route path="/admin/inventory" element={<AdminInventory />} />
             <Route path="/admin/members" element={<AdminMembers />} />
-            <Route path="/admin/applications" element={<AdminApplications />} />
-            {/* later: /admin/applications */}
+            <Route path="/admin/recruitment" element={<AdminRecruitment />} />
+            {/* Old link: applications are now a tab of /admin/recruitment. */}
+            <Route path="/admin/applications" element={<OldApplicationsRedirect />} />
           </Route>
 
           {/* 404 - must stay last */}

@@ -147,12 +147,15 @@ export default function AdminDashboard() {
             </p>
           </Link>
 
-          <div className="card-surface px-6 py-8 opacity-40 cursor-not-allowed backdrop-blur-md">
-            <h3 className="text-lg font-semibold text-white mb-2">
-              Applications
-            </h3>
-            <p className="text-white/70 text-sm">Coming soon…</p>
-          </div>
+          <Link
+            to="/admin/recruitment"
+            className="card-surface card-surface-hover px-6 py-8 transition-all backdrop-blur-md block"
+          >
+            <h3 className="text-lg font-semibold text-white mb-2">Recruitment</h3>
+            <p className="text-white/70 text-sm">
+              Applications, CV screening and interviews.
+            </p>
+          </Link>
 
           <Link
             to="/admin/members"
