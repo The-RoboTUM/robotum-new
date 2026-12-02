@@ -117,13 +117,6 @@ export default function AdminDashboard() {
               <p className="text-white/70 text-sm">{item.description}</p>
             </Link>
           ))}
-
-          <div className="card-surface px-6 py-8 opacity-40 cursor-not-allowed backdrop-blur-md">
-            <h3 className="text-lg font-semibold text-white mb-2">
-              Applications
-            </h3>
-            <p className="text-white/70 text-sm">Coming soon…</p>
-          </div>
         </div>
       </div>
     </AdminLayout>

@@ -1,16 +1,29 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Navigate, Routes, Route, useLocation } from "react-router-dom";
 import ScrollToHashElement from "@components/ui/ScrollToHashElement";
 import PageLoader from "@components/sections/common-sections/PageLoader";
 import ErrorBoundary from "@components/ErrorBoundary";
 
 // 🔐 Admin route guard
 import AdminRoute from "@components/admin/AdminRoute";
+import { applicationForm } from "@config/applicationForm";
+
+// /admin/applications?id=… → /admin/recruitment?tab=applications&id=…
+function OldApplicationsRedirect() {
+  const params = new URLSearchParams(useLocation().search);
+  params.set("tab", "applications");
+  return <Navigate to={`/admin/recruitment?${params}`} replace />;
+}
 
 // Lazy-load route components for better performance (code-splitting)
 const Home = lazy(() => import("@pages/Home"));
 const About = lazy(() => import("@pages/About"));
 const Join = lazy(() => import("@pages/Join-us"));
+const JoinApply = lazy(() => import("@pages/JoinApply"));
+
+// On-site application form: local dev only until it goes live
+// (see src/config/applicationForm.js).
+const showApplicationForm = import.meta.env.DEV || applicationForm.liveOnSite;
 const Events = lazy(() => import("@pages/Events"));
 const EventDetail = lazy(() => import("@pages/EventDetail"));
 const Partners = lazy(() => import("@pages/Partners"));
@@ -35,6 +48,7 @@ const AdminProjects = lazy(() => import("@pages/admin/AdminProjects"));
 const AdminEvents = lazy(() => import("@pages/admin/AdminEvents"));
 const AdminInventory = lazy(() => import("@pages/admin/AdminInventory"));
 const AdminMembers = lazy(() => import("@pages/admin/AdminMembers"));
+const AdminRecruitment = lazy(() => import("@pages/admin/AdminRecruitment"));
 
 export default function App() {
   return (
@@ -46,6 +60,9 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/about" element={<About />} />
           <Route path="/join" element={<Join />} />
+          {showApplicationForm && (
+            <Route path={applicationForm.path} element={<JoinApply />} />
+          )}
           <Route path="/events" element={<Events />} />
           <Route path="/events/:slug" element={<EventDetail />} />
           <Route path="/partners" element={<Partners />} />
@@ -72,7 +89,9 @@ export default function App() {
             <Route path="/admin/events" element={<AdminEvents />} />
             <Route path="/admin/inventory" element={<AdminInventory />} />
             <Route path="/admin/members" element={<AdminMembers />} />
-            {/* later: /admin/applications */}
+            <Route path="/admin/recruitment" element={<AdminRecruitment />} />
+            {/* Old link: applications are now a tab of /admin/recruitment. */}
+            <Route path="/admin/applications" element={<OldApplicationsRedirect />} />
           </Route>
 
           {/* 404 - must stay last */}
