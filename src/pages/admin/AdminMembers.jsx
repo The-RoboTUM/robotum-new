@@ -11,6 +11,7 @@ import MembershipsTab from "@components/admin/members/MembershipsTab";
 import DirectoryTab from "@components/admin/members/DirectoryTab";
 import { useAsyncData } from "@hooks/useAsyncData";
 import { useEnumOptions } from "@hooks/useEnumOptions";
+import { useAdminAccess } from "@hooks/useAdminAccess";
 import {
   adminFetchMembersRegistry,
   ENUM_TYPES,
@@ -19,6 +20,9 @@ import {
 } from "@data";
 
 const TAB_IDS = ["teams", "memberships", "directory"];
+// Team-scoped admins (technical-only, see src/config/memberAccess.js) only
+// get the Teams tab.
+const TEAM_SCOPE_TAB_IDS = ["teams"];
 // Old links from before Status was merged into Directory.
 const TAB_ALIASES = { status: "directory" };
 const ID_PREFIX = "members";
@@ -27,7 +31,6 @@ const EMPTY_REGISTRY = { members: [], projects: [], departments: [] };
 export default function AdminMembers() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = TAB_ALIASES[searchParams.get("tab")] ?? searchParams.get("tab");
-  const activeTab = TAB_IDS.includes(requestedTab) ? requestedTab : TAB_IDS[0];
 
   const [successMsg, setSuccessMsg] = useState("");
   const [actionError, setActionError] = useState("");
@@ -39,17 +42,23 @@ export default function AdminMembers() {
   );
   const { options: statusOptions } = useEnumOptions(ENUM_TYPES.MEMBER_STATUS);
 
+  const { isAdmin } = useAdminAccess();
   const { data, loading, error, reload } = useAsyncData(
-    adminFetchMembersRegistry,
-    [],
+    () => adminFetchMembersRegistry({ isAdmin }),
+    [isAdmin],
     { errorMessage: "Failed to load members. Has the member_status migration been applied?" },
   );
   const registry = data ?? EMPTY_REGISTRY;
-  const { members } = registry;
+  const { members, access } = registry;
+  const isTeamScope = access?.scope !== "full";
+  const allowedTabIds = isTeamScope ? TEAM_SCOPE_TAB_IDS : TAB_IDS;
+  const activeTab = allowedTabIds.includes(requestedTab)
+    ? requestedTab
+    : allowedTabIds[0];
 
   const tabs = useMemo(() => {
     const roster = members.filter((m) => m.status !== MEMBER_STATUS_DELETED);
-    return [
+    const all = [
       {
         id: "teams",
         label: "Teams",
@@ -62,7 +71,8 @@ export default function AdminMembers() {
       },
       { id: "directory", label: "Directory", count: roster.length },
     ];
-  }, [members]);
+    return all.filter((tab) => allowedTabIds.includes(tab.id));
+  }, [members, allowedTabIds]);
 
   const changeTab = (tabId) => {
     setSuccessMsg("");
@@ -103,6 +113,13 @@ export default function AdminMembers() {
     >
       <AdminBanner message={error || actionError} />
       <AdminBanner message={successMsg} tone="success" />
+      {data && isTeamScope && (
+        <p className="mb-4 text-sm text-white/60">
+          {access.viewerMemberId
+            ? "You're seeing your own team(s) and members without a team. Members of an operations team (e.g. TechOps, Finance & Legal, Visibility) see everyone."
+            : "Your login email doesn't match any member's roboTUM email, so you only see members without a team. Ask an operations admin to check your member profile."}
+        </p>
+      )}
 
       <AdminTabs
         tabs={tabs}
@@ -113,6 +130,7 @@ export default function AdminMembers() {
       />
 
       {/* Keep showing the previous data while a save-triggered reload runs. */}
+      {/* Don't render a tab until we know which ones this admin may see. */}
       {loading && !data ? (
         <p className="text-sm text-white/60">Loading…</p>
       ) : (
