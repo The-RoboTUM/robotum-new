@@ -259,3 +259,4 @@ promoted once the logic is stable.
 
 Phase 1. Get read access to Google Workspace and Slack, and the drift report can be
 written and running against real data without touching a single system's state.
+//
