@@ -7,10 +7,11 @@
 -- transaction that adds it, so run this file on its own FIRST, then
 -- 0013_recruitment_access_policies.sql.
 --
--- Effect on its own: none for normal users until a grant matches. BUT a grant
--- with area = null ("all areas") now also covers recruitment - check before
--- applying:
---   select * from public.access_grants where area is null;
+-- IMPORTANT: run 0013 right after. Between 0012 and 0013 "all areas" grants
+-- (area = null: the default Board / Department Heads / Project Leads / Seniors
+-- grants) would show the Recruitment page in the admin nav; 0013 excludes
+-- recruitment from them. (Applicant data itself stays admin-only until 0013,
+-- since applications RLS still checks is_admin.)
 
 alter type public.access_area add value if not exists 'recruitment';
 
