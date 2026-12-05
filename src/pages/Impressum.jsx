@@ -42,10 +42,10 @@ export default function Impressum() {
               <p className="mt-2">
                 Owner contact email:{" "}
                 <a
-                  href="mailto:it@robotum.info"
+                  href="mailto:outreach@robotum.info"
                   className="text-accent hover:underline"
                 >
-                  it@robotum.info
+                  outreach@robotum.info
                 </a>
               </p>
             </section>
