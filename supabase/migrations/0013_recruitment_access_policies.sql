@@ -18,9 +18,10 @@
 -- grants) do NOT cover recruitment: only a grant with area = 'recruitment'
 -- does (section 0, member_has_access from 0008 + that one exception).
 --
--- Without any grant on 'recruitment' this changes nothing: only admins get
--- in, exactly as before. Give access later with a row in
--- public.access_grants, e.g.
+-- Who gets in after this migration: admins + the department 'operational'
+-- (write, section 4) - the same people who could see recruitment before via
+-- their "all areas" grant. Give more access later with a row in
+-- public.access_grants, e.g. screeners on a project:
 --   insert into public.access_grants (area, level, project_id)
 --   values ('recruitment', 'read', '<project uuid>');
 
@@ -144,5 +145,18 @@ create policy "applications cv recruitment read"
       )
     )
   );
+
+-- ── 4. Grant: department operational manages recruitment ───────────────
+insert into public.access_grants (area, level, department_slug, note)
+select 'recruitment', 'write', 'operational', 'recruitment: operational department'
+where not exists (
+  select 1 from public.access_grants
+  where area = 'recruitment'
+    and level = 'write'
+    and department_slug = 'operational'
+    and membership_type is null
+    and member_id is null
+    and project_id is null
+);
 
 notify pgrst, 'reload schema';

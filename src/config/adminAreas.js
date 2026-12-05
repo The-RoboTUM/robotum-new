@@ -44,7 +44,7 @@ export const ADMIN_AREAS = [
   {
     // access_area value since migration 0012; RLS in 0013. A 'read' grant =
     // screener (only assigned applications), 'write' = manages recruitment.
-    // No recruitment grants yet, so only admins see this page.
+    // "All areas" grants do not count here; today: admins + operational.
     area: "recruitment",
     path: "/admin/recruitment",
     label: "Recruitment",
