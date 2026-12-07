@@ -42,19 +42,22 @@ export default function AdminLayout({ children, title, description }) {
     window.location.href = "/admin/login";
   };
 
-  // Only the areas this account may at least read; admin-only pages for admins.
+  // Only the areas this account may at least read.
   const { canReadArea, isAdmin } = useAdminAccess();
-  const navItems = [
+  const areaItems = [
     { to: "/admin", label: "Dashboard" },
     ...ADMIN_AREAS.filter((a) => canReadArea(a.area)).map((a) => ({
       to: a.path,
       label: a.label,
     })),
-    ...(isAdmin ? ADMIN_ONLY_PAGES : []).map((p) => ({
-      to: p.path,
-      label: p.label,
-    })),
   ];
+  // Admin-only pages (e.g. Access): desktop shows them right above the
+  // account card, mobile appends them to the scrolling nav row.
+  const adminOnlyItems = (isAdmin ? ADMIN_ONLY_PAGES : []).map((p) => ({
+    to: p.path,
+    label: p.label,
+  }));
+  const navItems = [...areaItems, ...adminOnlyItems];
 
   const navLinkClass = (active) =>
     `rounded-lg border text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
@@ -79,7 +82,7 @@ export default function AdminLayout({ children, title, description }) {
             <p className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-white/40">
               Navigation
             </p>
-            {navItems.map((item) => {
+            {areaItems.map((item) => {
               const active = location.pathname === item.to;
               return (
                 <Link
@@ -95,6 +98,24 @@ export default function AdminLayout({ children, title, description }) {
           </nav>
 
           <div className="px-4 py-4 border-t border-white/10 bg-canvas/40">
+            {adminOnlyItems.length > 0 && (
+              <nav aria-label="Admin settings" className="mb-3 space-y-1">
+                {adminOnlyItems.map((item) => {
+                  const active = location.pathname === item.to;
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      aria-current={active ? "page" : undefined}
+                      className={`block px-3 py-2 ${navLinkClass(active)}`}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+            )}
+
             <div className="mb-3 card-surface px-3 py-2.5">
               <p className="text-[11px] uppercase tracking-[0.12em] text-white/50">
                 Signed in as
