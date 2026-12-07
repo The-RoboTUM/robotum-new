@@ -2,6 +2,8 @@
 // All members, filterable by status (with counts): add people, edit personal
 // details and status, delete.
 // - Adding a member fires the member_creation webhook (account provisioning).
+//   New members get no roboTUM email or status from this form: the DB starts
+//   them as active and backend automation fills in robotum_email.
 // - Status changes can set off DB automation (see STATUS_SIDE_EFFECTS):
 //   graduated -> make_alumni, deleted -> full offboarding.
 import { useMemo, useRef, useState } from "react";
@@ -35,14 +37,15 @@ const FILTER_ALL = "__all";
 const TEXT_FIELDS = [
   { name: "fullName", label: "Full name", type: "text", required: true, placeholder: "Ada Lovelace" },
   { name: "personalEmail", label: "Personal email", type: "email", required: true, placeholder: "ada@example.com" },
-  { name: "robotumEmail", label: "roboTUM email", type: "email", placeholder: "ada.lovelace@robotum.info" },
+  // Edit only: set by backend automation when a member is added.
+  { name: "robotumEmail", label: "roboTUM email", type: "email", placeholder: "ada.lovelace@robotum.info", editOnly: true },
   { name: "phone", label: "Phone", type: "tel", placeholder: "+49 …" },
   { name: "university", label: "University", type: "text", placeholder: "TUM" },
   { name: "studyProgram", label: "Study program", type: "text", placeholder: "M.Sc. Robotics" },
   { name: "linkedinUrl", label: "LinkedIn URL", type: "url", placeholder: "https://linkedin.com/in/…" },
 ];
 
-function emptyForm(defaultStatus) {
+function emptyForm() {
   return {
     fullName: "",
     personalEmail: "",
@@ -51,19 +54,17 @@ function emptyForm(defaultStatus) {
     university: "",
     studyProgram: "",
     linkedinUrl: "",
-    status: defaultStatus,
+    status: "",
   };
 }
 
 export default function DirectoryTab({ members, statusOptions, onSaved, onError }) {
   const { canWrite } = useAdminAccess();
-  // New members default to the enum's first value (active).
-  const defaultStatus = statusOptions[0]?.value ?? "";
   const editorRef = useRef(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState(FILTER_ALL);
   const [editingId, setEditingId] = useState(null); // null = new member
-  const [form, setForm] = useState(() => emptyForm(defaultStatus));
+  const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
 
   const labelOf = (value) => statusOptions.find((o) => o.value === value)?.label ?? value;
@@ -102,7 +103,7 @@ export default function DirectoryTab({ members, statusOptions, onSaved, onError 
 
   const startNew = () => {
     setEditingId(null);
-    setForm(emptyForm(defaultStatus));
+    setForm(emptyForm());
   };
 
   const startEdit = (member) => {
@@ -132,18 +133,19 @@ export default function DirectoryTab({ members, statusOptions, onSaved, onError 
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    const { status, ...details } = form;
+    const { status, robotumEmail, ...details } = form;
     // Only send the status when it changes, so editing e.g. a phone number
-    // never touches the status triggers.
-    const statusChanged = editing ? status !== editing.status : true;
+    // never touches the status triggers. New members send neither status nor
+    // roboTUM email: the DB default (active) and backend automation set them.
+    const statusChanged = Boolean(editing) && status !== editing.status;
     if (statusChanged && !confirmStatus(form.fullName, status)) return;
 
     setSaving(true);
     try {
       await adminUpsertMember(
         editing
-          ? { id: editing.id, ...details, ...(statusChanged ? { status } : {}) }
-          : { ...details, status },
+          ? { id: editing.id, ...details, robotumEmail, ...(statusChanged ? { status } : {}) }
+          : details,
       );
       onSaved(
         !editing
@@ -260,11 +262,11 @@ export default function DirectoryTab({ members, statusOptions, onSaved, onError 
           description={
             editing
               ? "Update personal details or status. Graduated and Deleted start automatic offboarding."
-              : "Add a new person to the club registry. This creates their roboTUM Google account."
+              : "Add a new person to the club registry. They start as active; their roboTUM Google account and email are created automatically."
           }
         >
           <form className="space-y-4" onSubmit={handleSubmit}>
-            {TEXT_FIELDS.map((field) => (
+            {TEXT_FIELDS.filter((field) => editing || !field.editOnly).map((field) => (
               <div key={field.name} className="space-y-1">
                 <label htmlFor={`directory-${field.name}`} className="text-xs text-white/70">
                   {field.label}
@@ -283,35 +285,32 @@ export default function DirectoryTab({ members, statusOptions, onSaved, onError 
               </div>
             ))}
 
-            <div className="space-y-1">
-              <label htmlFor="directory-status" className="text-xs text-white/70">
-                Status
-              </label>
-              <select
-                id="directory-status"
-                name="status"
-                value={form.status}
-                onChange={handleChange}
-                className="field-input"
-              >
-                {statusOptions
-                  // A new member can't start out deleted.
-                  .filter((o) => editing || o.value !== MEMBER_STATUS_DELETED)
-                  .map((option) => (
+            {editing && (
+              <div className="space-y-1">
+                <label htmlFor="directory-status" className="text-xs text-white/70">
+                  Status
+                </label>
+                <select
+                  id="directory-status"
+                  name="status"
+                  value={form.status}
+                  onChange={handleChange}
+                  className="field-input"
+                >
+                  {statusOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
                   ))}
-              </select>
-              {editing && (
+                </select>
                 <MemberStatusTiming member={editing} statusLabel={labelOf(editing.status)} />
-              )}
-              {editing?.status === MEMBER_STATUS_DELETED && form.status !== MEMBER_STATUS_DELETED && (
-                <p className="text-xs text-amber-200/90">
-                  Restoring doesn’t bring back their teams, memberships or tool access - re-add those by hand.
-                </p>
-              )}
-            </div>
+                {editing.status === MEMBER_STATUS_DELETED && form.status !== MEMBER_STATUS_DELETED && (
+                  <p className="text-xs text-amber-200/90">
+                    Restoring doesn’t bring back their teams, memberships or tool access - re-add those by hand.
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="flex justify-end gap-2 pt-2">
               {editing && (

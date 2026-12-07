@@ -423,15 +423,17 @@ export async function adminUpsertMember(member) {
   const payload = {
     full_name: (member.fullName ?? "").trim(),
     personal_email: (member.personalEmail ?? "").trim(),
-    robotum_email: optionalText(member.robotumEmail),
     phone: optionalText(member.phone),
     university: optionalText(member.university),
     study_program: optionalText(member.studyProgram),
     linkedin_url: optionalText(member.linkedinUrl),
   };
-  if (member.status) payload.status = member.status;
-
   if (member.id) {
+    // Existing members only: on insert, robotum_email is set by backend
+    // automation and status comes from the DB default (active).
+    payload.robotum_email = optionalText(member.robotumEmail);
+    if (member.status) payload.status = member.status;
+
     const { error } = await supabase
       .from("members_personal")
       .update(payload)
