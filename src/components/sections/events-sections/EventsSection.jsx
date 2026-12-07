@@ -204,7 +204,8 @@ export default function EventsSection() {
       aria-labelledby="events-section-heading"
       role="region"
     >
-      {/* Header */}
+      
+     {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 md:gap-6 mb-6">
         <div className="text-left">
           <p className="text-xs tracking-widest text-white/60 uppercase mb-2">
@@ -217,6 +218,21 @@ export default function EventsSection() {
             Upcoming &amp; Past Events
           </h2>
         </div>
+
+        <a
+          href="https://luma.com/user/usr-H3QzY0eQQCQVkfJ"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 self-start md:self-auto rounded-full border border-white/20 bg-white/5 px-5 py-2.5 text-sm md:text-base font-medium text-white transition-all duration-300 hover:border-accent hover:bg-accent hover:shadow-[0_0_15px_rgba(59,130,246,0.4)]"
+        >
+          <span>All Events on Luma</span>
+          <img
+            src={assets.externalLinkIcon}
+            alt=""
+            aria-hidden="true"
+            className="h-3.5 w-3.5 opacity-80"
+          />
+        </a>
       </div>
 
       {/* Filters Row */}
