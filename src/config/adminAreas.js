@@ -42,9 +42,9 @@ export const ADMIN_AREAS = [
     description: "Manage teams, club memberships and member status.",
   },
   {
-    // Not an access_area enum value yet, so no grant can match it: only
-    // admins see this page (same as the RLS on applications / screening).
-    // To open it up: add 'recruitment' to access_area and grant it.
+    // access_area value since migration 0012; RLS in 0013. A 'read' grant =
+    // screener (only assigned applications), 'write' = manages recruitment.
+    // "All areas" grants do not count here; today: admins + operational.
     area: "recruitment",
     path: "/admin/recruitment",
     label: "Recruitment",
