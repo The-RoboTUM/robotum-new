@@ -10,7 +10,7 @@ import {
   adminFetchProjects,
 } from "@data";
 import { useAdminAccess } from "@hooks/useAdminAccess";
-import { ADMIN_AREAS } from "@config/adminAreas";
+import { ADMIN_AREAS, ADMIN_ONLY_PAGES } from "@config/adminAreas";
 
 // Count shown on the dashboard per area (areas without one only get a card).
 const STAT_LOADERS = {
@@ -21,7 +21,7 @@ const STAT_LOADERS = {
 };
 
 export default function AdminDashboard() {
-  const { canReadArea } = useAdminAccess();
+  const { canReadArea, isAdmin } = useAdminAccess();
   // Only areas this account may read: no cards, links or counts for the rest.
   const visibleAreas = ADMIN_AREAS.filter((a) => canReadArea(a.area));
   const statAreas = visibleAreas
@@ -105,9 +105,9 @@ export default function AdminDashboard() {
 
         {/* Navigation Cards */}
         <div className="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleAreas.map((item) => (
+          {[...visibleAreas, ...(isAdmin ? ADMIN_ONLY_PAGES : [])].map((item) => (
             <Link
-              key={item.area}
+              key={item.path}
               to={item.path}
               className="card-surface card-surface-hover px-6 py-8 transition-all backdrop-blur-md block"
             >

@@ -23,6 +23,8 @@ export const ENUM_TYPES = {
   FAQ_CATEGORY: "faq_category",
   MEMBERSHIP_TYPE: "membership_type",
   MEMBER_STATUS: "member_status",
+  ACCESS_AREA: "access_area",
+  ACCESS_LEVEL: "access_level",
 };
 
 /**
@@ -75,6 +77,17 @@ const ENUM_FALLBACKS = {
     "deleted",
     "paused",
   ],
+  // migrations 0006 + 0012
+  [ENUM_TYPES.ACCESS_AREA]: [
+    "events",
+    "faqs",
+    "partners",
+    "projects",
+    "inventory",
+    "members",
+    "recruitment",
+  ],
+  [ENUM_TYPES.ACCESS_LEVEL]: ["read", "write"],
 };
 
 /**

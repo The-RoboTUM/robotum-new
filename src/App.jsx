@@ -49,6 +49,7 @@ const AdminEvents = lazy(() => import("@pages/admin/AdminEvents"));
 const AdminInventory = lazy(() => import("@pages/admin/AdminInventory"));
 const AdminMembers = lazy(() => import("@pages/admin/AdminMembers"));
 const AdminRecruitment = lazy(() => import("@pages/admin/AdminRecruitment"));
+const AdminAccess = lazy(() => import("@pages/admin/AdminAccess"));
 
 export default function App() {
   return (
@@ -90,6 +91,7 @@ export default function App() {
             <Route path="/admin/inventory" element={<AdminInventory />} />
             <Route path="/admin/members" element={<AdminMembers />} />
             <Route path="/admin/recruitment" element={<AdminRecruitment />} />
+            <Route path="/admin/access" element={<AdminAccess />} />
             {/* Old link: applications are now a tab of /admin/recruitment. */}
             <Route path="/admin/applications" element={<OldApplicationsRedirect />} />
           </Route>
