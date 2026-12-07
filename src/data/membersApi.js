@@ -197,6 +197,7 @@ const ADMIN_MEMBER_SELECT = `
   avatar_url,
   personal_email,
   robotum_email,
+  matriculation_number,
   phone,
   university,
   study_program,
@@ -378,6 +379,7 @@ export async function adminFetchMembersRegistry({ isAdmin = false } = {}) {
     avatarUrl: m.avatar_url ?? "",
     personalEmail: m.personal_email ?? "",
     robotumEmail: m.robotum_email ?? "",
+    matriculationNumber: m.matriculation_number ?? "",
     phone: m.phone ?? "",
     university: m.university ?? "",
     studyProgram: m.study_program ?? "",
@@ -423,6 +425,7 @@ export async function adminUpsertMember(member) {
   const payload = {
     full_name: (member.fullName ?? "").trim(),
     personal_email: (member.personalEmail ?? "").trim(),
+    matriculation_number: optionalText(member.matriculationNumber),
     phone: optionalText(member.phone),
     university: optionalText(member.university),
     study_program: optionalText(member.studyProgram),

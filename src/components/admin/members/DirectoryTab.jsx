@@ -39,6 +39,7 @@ const TEXT_FIELDS = [
   { name: "personalEmail", label: "Personal email", type: "email", required: true, placeholder: "ada@example.com" },
   // Edit only: set by backend automation when a member is added.
   { name: "robotumEmail", label: "roboTUM email", type: "email", placeholder: "ada.lovelace@robotum.info", editOnly: true },
+  { name: "matriculationNumber", label: "Matriculation number", type: "text", inputMode: "numeric", placeholder: "03712345" },
   { name: "phone", label: "Phone", type: "tel", placeholder: "+49 …" },
   { name: "university", label: "University", type: "text", placeholder: "TUM" },
   { name: "studyProgram", label: "Study program", type: "text", placeholder: "M.Sc. Robotics" },
@@ -50,6 +51,7 @@ function emptyForm() {
     fullName: "",
     personalEmail: "",
     robotumEmail: "",
+    matriculationNumber: "",
     phone: "",
     university: "",
     studyProgram: "",
@@ -112,6 +114,7 @@ export default function DirectoryTab({ members, statusOptions, onSaved, onError 
       fullName: member.fullName,
       personalEmail: member.personalEmail,
       robotumEmail: member.robotumEmail,
+      matriculationNumber: member.matriculationNumber,
       phone: member.phone,
       university: member.university,
       studyProgram: member.studyProgram,
@@ -276,6 +279,7 @@ export default function DirectoryTab({ members, statusOptions, onSaved, onError 
                   id={`directory-${field.name}`}
                   name={field.name}
                   type={field.type}
+                  inputMode={field.inputMode}
                   required={field.required}
                   value={form[field.name]}
                   onChange={handleChange}
