@@ -52,6 +52,27 @@ export const ADMIN_AREAS = [
   },
 ];
 
+/**
+ * Admin pages outside the access-grant system: only profiles.is_admin may open
+ * them (nav hides them, AdminRoute blocks them, RLS enforces it).
+ */
+export const ADMIN_ONLY_PAGES = [
+  {
+    path: "/admin/access",
+    label: "Access",
+    description: "Who may read or edit which admin area.",
+  },
+];
+
+/** The ADMIN_ONLY_PAGES entry for a pathname (also sub-paths), or null. */
+export function adminOnlyPageForPath(pathname) {
+  return (
+    ADMIN_ONLY_PAGES.find(
+      (p) => pathname === p.path || pathname.startsWith(`${p.path}/`),
+    ) ?? null
+  );
+}
+
 /** The ADMIN_AREAS entry for a pathname (also matches sub-paths), or null. */
 export function adminAreaForPath(pathname) {
   return (

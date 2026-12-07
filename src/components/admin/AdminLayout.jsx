@@ -4,7 +4,7 @@ import Button from "@components/ui/Button";
 import { getSessionEmail, onAuthEmailChange, signOutAdmin } from "@data";
 import * as assets from "@assets";
 import { useAdminAccess } from "@hooks/useAdminAccess";
-import { ADMIN_AREAS } from "@config/adminAreas";
+import { ADMIN_AREAS, ADMIN_ONLY_PAGES } from "@config/adminAreas";
 
 export default function AdminLayout({ children, title, description }) {
   const location = useLocation();
@@ -42,13 +42,17 @@ export default function AdminLayout({ children, title, description }) {
     window.location.href = "/admin/login";
   };
 
-  // Only the areas this account may at least read.
-  const { canReadArea } = useAdminAccess();
+  // Only the areas this account may at least read; admin-only pages for admins.
+  const { canReadArea, isAdmin } = useAdminAccess();
   const navItems = [
     { to: "/admin", label: "Dashboard" },
     ...ADMIN_AREAS.filter((a) => canReadArea(a.area)).map((a) => ({
       to: a.path,
       label: a.label,
+    })),
+    ...(isAdmin ? ADMIN_ONLY_PAGES : []).map((p) => ({
+      to: p.path,
+      label: p.label,
     })),
   ];
 
