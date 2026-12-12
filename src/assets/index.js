@@ -45,3 +45,6 @@ export { default as heroBackground } from "./images/partners-page/hero-backgroun
 
 // 3d viewer previews
 export { default as humanoidPreview } from "./images/viewer-previews/humanoid-preview.png";
+
+// certificate PDF (dark logo)
+export { default as certificateLogo } from "./images/robotum-logos/robotum-logo-dark.svg";
