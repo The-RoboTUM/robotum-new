@@ -4,40 +4,47 @@
 // database decides who may read/write it (access_grants + RLS, migration 0009);
 // this list only maps pages onto those areas for navigation and UI gating.
 // A new admin page = add the enum value in SQL, then add a row here.
+// `group` places the page under a heading in the admin sidebar (NAV_GROUPS).
 export const ADMIN_AREAS = [
   {
     area: "faqs",
     path: "/admin/faqs",
+    group: "website",
     label: "FAQs",
     description: "Manage FAQ entries shown on the public site.",
   },
   {
     area: "partners",
     path: "/admin/partners",
+    group: "website",
     label: "Partners",
     description: "Manage partner logos and links shown on the site.",
   },
   {
     area: "projects",
     path: "/admin/projects",
+    group: "website",
     label: "Projects",
     description: "Manage project entries shown on the site.",
   },
   {
     area: "events",
     path: "/admin/events",
+    group: "website",
     label: "Events",
     description: "Manage event entries shown on the site.",
   },
   {
     area: "inventory",
     path: "/admin/inventory",
+    group: "resources",
     label: "Inventory",
     description: "Manage roboTUM inventory and equipment.",
   },
   {
     area: "members",
     path: "/admin/members",
+    group: "hr",
     label: "Members",
     description: "Manage teams, club memberships and member status.",
   },
@@ -47,8 +54,19 @@ export const ADMIN_AREAS = [
     // "All areas" grants do not count here; today: admins + operational.
     area: "recruitment",
     path: "/admin/recruitment",
+    group: "hr",
     label: "Recruitment",
     description: "Applications, CV screening and interviews.",
+  },
+  {
+    // access_area value since migration 0014. Read = may request certificates
+    // (0015 grants it to Juniors + Seniors). Signing is not a grant level:
+    // only members with a Board membership may sign (is_board_member()).
+    area: "certificates",
+    path: "/admin/membership-certification",
+    group: "hr",
+    label: "Membership Certification",
+    description: "Request certificates of membership; board members sign them.",
   },
 ];
 
@@ -59,9 +77,22 @@ export const ADMIN_AREAS = [
 export const ADMIN_ONLY_PAGES = [
   {
     path: "/admin/access",
+    group: "admin",
     label: "Access",
     description: "Who may read or edit which admin area.",
   },
+];
+
+/**
+ * Sidebar headings, in display order. Within a group, pages keep their order
+ * from ADMIN_AREAS, followed by ADMIN_ONLY_PAGES. `pinBottom` groups sit at
+ * the bottom of the sidebar, right above the account card.
+ */
+export const NAV_GROUPS = [
+  { id: "website", label: "Website" },
+  { id: "hr", label: "HR" },
+  { id: "resources", label: "Resources" },
+  { id: "admin", label: "Admin", pinBottom: true },
 ];
 
 /** The ADMIN_ONLY_PAGES entry for a pathname (also sub-paths), or null. */

@@ -4,7 +4,11 @@ import Button from "@components/ui/Button";
 import { getSessionEmail, onAuthEmailChange, signOutAdmin } from "@data";
 import * as assets from "@assets";
 import { useAdminAccess } from "@hooks/useAdminAccess";
-import { ADMIN_AREAS, ADMIN_ONLY_PAGES } from "@config/adminAreas";
+import {
+  ADMIN_AREAS,
+  ADMIN_ONLY_PAGES,
+  NAV_GROUPS,
+} from "@config/adminAreas";
 
 export default function AdminLayout({ children, title, description }) {
   const location = useLocation();
@@ -42,22 +46,27 @@ export default function AdminLayout({ children, title, description }) {
     window.location.href = "/admin/login";
   };
 
-  // Only the areas this account may at least read.
+  // Only the pages this account may open: areas it may at least read, plus
+  // admin-only pages for admins.
   const { canReadArea, isAdmin } = useAdminAccess();
-  const areaItems = [
-    { to: "/admin", label: "Dashboard" },
-    ...ADMIN_AREAS.filter((a) => canReadArea(a.area)).map((a) => ({
-      to: a.path,
-      label: a.label,
-    })),
+  const visiblePages = [
+    ...ADMIN_AREAS.filter((a) => canReadArea(a.area)),
+    ...(isAdmin ? ADMIN_ONLY_PAGES : []),
   ];
-  // Admin-only pages (e.g. Access): desktop shows them right above the
-  // account card, mobile appends them to the scrolling nav row.
-  const adminOnlyItems = (isAdmin ? ADMIN_ONLY_PAGES : []).map((p) => ({
-    to: p.path,
-    label: p.label,
-  }));
-  const navItems = [...areaItems, ...adminOnlyItems];
+  const dashboardItem = { path: "/admin", label: "Dashboard" };
+  const navGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: visiblePages.filter((p) => p.group === group.id),
+  })).filter((group) => group.items.length > 0);
+  const topGroups = navGroups.filter((g) => !g.pinBottom);
+  const bottomGroups = navGroups.filter((g) => g.pinBottom);
+  // Mobile has no room for headings: one scrolling row in group order.
+  const navItems = [dashboardItem, ...navGroups.flatMap((g) => g.items)];
+
+  const isActive = (path) =>
+    path === "/admin"
+      ? location.pathname === path
+      : location.pathname === path || location.pathname.startsWith(`${path}/`);
 
   const navLinkClass = (active) =>
     `rounded-lg border text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
@@ -78,41 +87,33 @@ export default function AdminLayout({ children, title, description }) {
           </div>
         </div>
         <div className="flex-1 min-h-0 flex flex-col">
-          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-            <p className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-white/40">
-              Navigation
-            </p>
-            {areaItems.map((item) => {
-              const active = location.pathname === item.to;
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  aria-current={active ? "page" : undefined}
-                  className={`block px-3 py-2 ${navLinkClass(active)}`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
+          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+            <SidebarLink
+              item={dashboardItem}
+              active={isActive(dashboardItem.path)}
+              className={navLinkClass}
+            />
+            {topGroups.map((group) => (
+              <SidebarGroup
+                key={group.id}
+                group={group}
+                isActive={isActive}
+                className={navLinkClass}
+              />
+            ))}
           </nav>
 
           <div className="px-4 py-4 border-t border-white/10 bg-canvas/40">
-            {adminOnlyItems.length > 0 && (
-              <nav aria-label="Admin settings" className="mb-3 space-y-1">
-                {adminOnlyItems.map((item) => {
-                  const active = location.pathname === item.to;
-                  return (
-                    <Link
-                      key={item.to}
-                      to={item.to}
-                      aria-current={active ? "page" : undefined}
-                      className={`block px-3 py-2 ${navLinkClass(active)}`}
-                    >
-                      {item.label}
-                    </Link>
-                  );
-                })}
+            {bottomGroups.length > 0 && (
+              <nav aria-label="Admin settings" className="mb-3 space-y-4">
+                {bottomGroups.map((group) => (
+                  <SidebarGroup
+                    key={group.id}
+                    group={group}
+                    isActive={isActive}
+                    className={navLinkClass}
+                  />
+                ))}
               </nav>
             )}
 
@@ -165,11 +166,11 @@ export default function AdminLayout({ children, title, description }) {
           {/* Without this, mobile admins had no way to move between sections. */}
           <nav className="flex gap-1.5 overflow-x-auto px-4 pb-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {navItems.map((item) => {
-              const active = location.pathname === item.to;
+              const active = isActive(item.path);
               return (
                 <Link
-                  key={item.to}
-                  to={item.to}
+                  key={item.path}
+                  to={item.path}
                   aria-current={active ? "page" : undefined}
                   className={`shrink-0 px-3 py-1.5 ${navLinkClass(active)}`}
                 >
@@ -195,6 +196,41 @@ export default function AdminLayout({ children, title, description }) {
           {children}
         </div>
       </main>
+    </div>
+  );
+}
+
+function SidebarLink({ item, active, className }) {
+  return (
+    <Link
+      to={item.path}
+      aria-current={active ? "page" : undefined}
+      className={`block px-3 py-2 ${className(active)}`}
+    >
+      {item.label}
+    </Link>
+  );
+}
+
+function SidebarGroup({ group, isActive, className }) {
+  return (
+    <div role="group" aria-labelledby={`nav-${group.id}`}>
+      <p
+        id={`nav-${group.id}`}
+        className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-white/40"
+      >
+        {group.label}
+      </p>
+      <div className="space-y-1">
+        {group.items.map((item) => (
+          <SidebarLink
+            key={item.path}
+            item={item}
+            active={isActive(item.path)}
+            className={className}
+          />
+        ))}
+      </div>
     </div>
   );
 }

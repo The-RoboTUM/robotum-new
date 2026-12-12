@@ -10,7 +10,11 @@ import {
   adminFetchProjects,
 } from "@data";
 import { useAdminAccess } from "@hooks/useAdminAccess";
-import { ADMIN_AREAS, ADMIN_ONLY_PAGES } from "@config/adminAreas";
+import {
+  ADMIN_AREAS,
+  ADMIN_ONLY_PAGES,
+  NAV_GROUPS,
+} from "@config/adminAreas";
 
 // Count shown on the dashboard per area (areas without one only get a card).
 const STAT_LOADERS = {
@@ -78,46 +82,68 @@ export default function AdminDashboard() {
     value: counts[area],
   }));
 
+  // Same groups and order as the sidebar; empty groups are hidden.
+  const visiblePages = [...visibleAreas, ...(isAdmin ? ADMIN_ONLY_PAGES : [])];
+  const groups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: visiblePages.filter((p) => p.group === group.id),
+  })).filter((group) => group.items.length > 0);
+
   return (
     <AdminLayout
       title="Admin Dashboard"
       description="Manage roboTUM content and internal data."
     >
-      <div className="space-y-8">
+      <div className="space-y-10">
         {errorMsg && <AdminBanner message={errorMsg} />}
 
-        {statCards.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {statCards.map((item) => (
-              <div key={item.label} className="card-surface p-5">
-                <p className="text-xs text-white/60">{item.label}</p>
-                <p
-                  className={`text-2xl font-semibold text-white mt-1 ${
-                    loadingCounts ? "animate-pulse" : ""
-                  }`}
-                >
-                  {loadingCounts ? "..." : item.value ?? "-"}
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Navigation Cards */}
-        <div className="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-          {[...visibleAreas, ...(isAdmin ? ADMIN_ONLY_PAGES : [])].map((item) => (
-            <Link
-              key={item.path}
-              to={item.path}
-              className="card-surface card-surface-hover px-6 py-8 transition-all backdrop-blur-md block"
+        {groups.map((group) => (
+          <section
+            key={group.id}
+            aria-labelledby={`dashboard-${group.id}`}
+            className="space-y-4"
+          >
+            <h2
+              id={`dashboard-${group.id}`}
+              className="text-[11px] uppercase tracking-[0.14em] text-white/50"
             >
-              <h3 className="text-lg font-semibold text-white mb-2">
-                {item.label}
-              </h3>
-              <p className="text-white/70 text-sm">{item.description}</p>
-            </Link>
-          ))}
-        </div>
+              {group.label}
+            </h2>
+
+            {/* The counts are all website content. */}
+            {group.id === "website" && statCards.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {statCards.map((item) => (
+                  <div key={item.label} className="card-surface p-5">
+                    <p className="text-xs text-white/60">{item.label}</p>
+                    <p
+                      className={`text-2xl font-semibold text-white mt-1 ${
+                        loadingCounts ? "animate-pulse" : ""
+                      }`}
+                    >
+                      {loadingCounts ? "..." : item.value ?? "-"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+              {group.items.map((item) => (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  className="card-surface card-surface-hover px-6 py-8 transition-all backdrop-blur-md block"
+                >
+                  <h3 className="text-lg font-semibold text-white mb-2">
+                    {item.label}
+                  </h3>
+                  <p className="text-white/70 text-sm">{item.description}</p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
     </AdminLayout>
   );
