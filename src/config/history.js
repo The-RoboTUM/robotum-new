@@ -3,6 +3,10 @@
 // date are loaded from Supabase and merged in by buildHistoryTimeline
 // (src/utils/historyTimeline.js). Edit this file and redeploy to change the copy.
 //
+// Rule: anything that exists as an event or project in Supabase is NOT
+// repeated here (those cards come with pictures) - milestones only cover
+// what has no DB row.
+//
 // Dates are "YYYY-MM" or "YYYY-MM-DD". `dateLabel` overrides how a date is
 // printed. Milestone fields:
 //   href          external link (opens in a new tab) | to: internal route
@@ -10,8 +14,9 @@
 //                 links to /events/:slug unless href/to is set)
 //   showFounders  render the Founders membership under this card
 //   logo          imported image shown next to the title
+//   image         imported picture shown like an event/project cover
 //   robocast      date + episode count come from the published episodes
-import { esraLogo } from "@assets";
+import { esraLogo, robocastHeroImg } from "@assets";
 
 /** Each item lands in the last chapter whose `from` is <= its date. */
 export const HISTORY_CHAPTERS = [
@@ -66,24 +71,8 @@ export const HISTORY_MILESTONES = [
     summary:
       "Our podcast about robotics, research and the people building it.",
     to: "/robocast",
+    image: robocastHeroImg,
     robocast: true,
-  },
-  {
-    id: "lerobot-hackathon",
-    date: "2025-06-13",
-    dateLabel: "13–15 Jun 2025",
-    title: "LeRobot Worldwide Hackathon - Munich edition",
-    summary:
-      "We co-organise the Munich edition of Hugging Face's worldwide LeRobot hackathon, building robot-learning projects on low-cost arms.",
-    eventSlug: "le-robot-worldwide-hackathon",
-  },
-  {
-    id: "generation-robotics",
-    date: "2025-09", // TODO confirm month
-    dateLabel: "2025",
-    title: "Generation Robotics is born",
-    summary:
-      "roboTUM members start Generation Robotics (GenR), an initiative to bring student robotics clubs across Europe together.",
   },
   {
     // https://x.com/lukas_m_ziegler/status/2013575028701360303
@@ -114,17 +103,5 @@ export const HISTORY_MILESTONES = [
     summary:
       "Our humanoid football team, FC Isar Robotics, competes at the RoboCup Rome Open 2026.",
     href: "https://isarrobotics.de/en/about",
-  },
-  {
-    // https://europe-embodied.com/about
-    id: "europe-embodied",
-    date: "2026-06-22",
-    dateLabel: "22–26 Jun 2026",
-    title: "Europe Embodied, Munich",
-    summary:
-      "ESRA's Generation Robotics week, run together with START Munich and with roboTUM members helping out: a city-wide week of robotics events, a 48-hour hackathon and a closing summit.",
-    href: "https://europe-embodied.com/",
-    // Replaces the DB event card (the separate hackathon event still shows).
-    eventSlug: "europe-embodied-2026",
   },
 ];

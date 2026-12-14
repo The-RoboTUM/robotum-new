@@ -63,9 +63,7 @@ function FoundersStrip({ founders }) {
             </div>
             <div className="min-w-0">
               <p className="text-sm font-medium text-white">{f.name}</p>
-              {f.title && (
-                <p className="text-[11px] text-accent">{f.title}</p>
-              )}
+              {f.title && <p className="text-[11px] text-accent">{f.title}</p>}
             </div>
             {f.linkedin && (
               <a
@@ -105,7 +103,7 @@ function CardBody({ item, founders, external }) {
             </time>
             <span className="chip">{kindLabel}</span>
           </div>
-          <h4 className="flex items-center gap-3 text-text1 font-semibold leading-snug text-white">
+          <h4 className="flex items-center gap-3 text-base font-semibold leading-snug text-white">
             {item.logo && (
               <img
                 src={item.logo}
@@ -123,13 +121,13 @@ function CardBody({ item, founders, external }) {
             </span>
           </h4>
           {item.summary && (
-            <p className="mt-1.5 line-clamp-3 text-text2 leading-relaxed text-white/70">
+            <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-white/70">
               {item.summary}
             </p>
           )}
         </div>
         {item.image && (
-          <div className="hidden w-28 shrink-0 sm:block md:w-36">
+          <div className="w-20 shrink-0 sm:w-28">
             <ImageFrame
               src={item.image}
               alt=""
@@ -250,85 +248,111 @@ export default function HistorySection() {
       className="section-container scroll-mt-16 font-sans text-white section-dark-secondary surface-pattern"
       aria-labelledby="history-heading"
     >
-      <header className="mb-10 max-w-2xl">
-        <p className="mb-2 text-xs uppercase tracking-widest text-white/60">
-          Since 2024
-        </p>
-        <h2
-          id="history-heading"
-          className="heading heading-h1 leading-tight text-balance"
-        >
-          Our <span className="text-gradient">History</span>
-        </h2>
-        <p className="mt-4 text-text1 leading-relaxed text-white/75">
-          From a handful of students in Garching to a Europe-wide network: the
-          people, projects and moments that shaped roboTUM.
-        </p>
-        {loadFailed && (
-          <p className="mt-3 text-sm text-white/50">
-            Some projects or events couldn&apos;t be loaded right now.
+      <div className="mx-auto max-w-6xl">
+        <header className="mb-10 max-w-2xl">
+          <p className="mb-2 text-xs uppercase tracking-widest text-white/60">
+            Since 2024
           </p>
-        )}
-      </header>
+          <h2
+            id="history-heading"
+            className="heading heading-h1 leading-tight text-balance"
+          >
+            Our <span className="text-gradient">History</span>
+          </h2>
+          <p className="mt-4 text-text1 leading-relaxed text-white/75">
+            From a handful of students in Garching to a Europe-wide network: the
+            people, projects and moments that shaped roboTUM.
+          </p>
+          {loadFailed && (
+            <p className="mt-3 text-sm text-white/50">
+              Some projects or events couldn&apos;t be loaded right now.
+            </p>
+          )}
+        </header>
 
-      <div className="space-y-12">
-        {chapters.map((chapter, index) => (
-          <section key={chapter.id} aria-labelledby={`history-${chapter.id}`}>
-            <div className="mb-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-                {yearRange(chapter.items, index === chapters.length - 1)}
-              </p>
-              <h3
-                id={`history-${chapter.id}`}
-                className="heading heading-h2 mt-1"
-              >
-                {chapter.title}
-              </h3>
-              {chapter.intro && (
-                <p className="mt-2 max-w-2xl text-text2 text-white/65">
-                  {chapter.intro}
+        <div className="space-y-12">
+          {chapters.map((chapter, index) => (
+            <section key={chapter.id} aria-labelledby={`history-${chapter.id}`}>
+              <div className="mb-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+                  {yearRange(chapter.items, index === chapters.length - 1)}
                 </p>
-              )}
-            </div>
-
-            <ol className="relative ml-1.5 space-y-4 border-l border-white/10 sm:ml-2">
-              {chapter.items.map((item) => (
-                <li
-                  key={item.key}
-                  className="relative pl-6 animate-fadeIn sm:pl-8"
+                <h3
+                  id={`history-${chapter.id}`}
+                  className="heading heading-h2 mt-1"
                 >
-                  <span
-                    aria-hidden
-                    className={`absolute -left-[6px] top-7 h-[11px] w-[11px] rounded-full ring-4 ring-canvas ${KIND_STYLES[item.kind].dot}`}
-                  />
-                  <TimelineCard item={item} founders={founders.data ?? []} />
-                </li>
-              ))}
-            </ol>
-          </section>
-        ))}
+                  {chapter.title}
+                </h3>
+                {chapter.intro && (
+                  <p className="mt-2 max-w-2xl text-text2 text-white/65">
+                    {chapter.intro}
+                  </p>
+                )}
+              </div>
 
-        {loadingDb && (
-          <p className="text-sm text-white/50">Loading projects and events…</p>
-        )}
+              {/* Mobile: one column, rail on the left. lg+: rail in the middle,
+                cards alternate sides; each spans two grid rows so the
+                columns are offset by half a card (zigzag). */}
+              <ol className="relative ml-1.5 flex flex-col gap-4 border-l border-white/10 sm:ml-2 lg:ml-0 lg:grid lg:grid-cols-2 lg:gap-x-16 lg:gap-y-3 lg:border-l-0">
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-px -translate-x-1/2 bg-white/10 lg:block"
+                />
+                {chapter.items.map((item, i) => {
+                  const right = i % 2 === 1;
+                  return (
+                    <li
+                      key={item.key}
+                      style={{ gridRow: `${i + 1} / span 2` }}
+                      className={`relative pl-6 animate-fadeIn sm:pl-8 lg:pl-0 ${
+                        right ? "lg:col-start-2" : "lg:col-start-1"
+                      }`}
+                    >
+                      <span
+                        aria-hidden
+                        className={`absolute -left-[6px] top-7 h-[11px] w-[11px] rounded-full ring-4 ring-canvas ${
+                          KIND_STYLES[item.kind].dot
+                        } ${
+                          right
+                            ? "lg:-left-[calc(2rem+5.5px)]"
+                            : "lg:left-auto lg:-right-[calc(2rem+5.5px)]"
+                        }`}
+                      />
+                      <TimelineCard
+                        item={item}
+                        founders={founders.data ?? []}
+                      />
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          ))}
 
-        {/* Today */}
-        <div className="card-surface flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-              Today
+          {loadingDb && (
+            <p className="text-sm text-white/50">
+              Loading projects and events…
             </p>
-            <p className="mt-1 text-text1 text-white/85">
-              The story continues - see what we&apos;re building right now.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Button as={Link} to="/projects" variant="primary">
-              Explore current projects
-            </Button>
-            <Button as={Link} to="/join" variant="secondary">
-              Join us
-            </Button>
+          )}
+
+          {/* Today */}
+          <div className="card-surface flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+                Today
+              </p>
+              <p className="mt-1 text-text1 text-white/85">
+                The story continues - see what we&apos;re building right now.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Button as={Link} to="/projects" variant="primary">
+                Explore current projects
+              </Button>
+              <Button as={Link} to="/join" variant="secondary">
+                Join us
+              </Button>
+            </div>
           </div>
         </div>
       </div>
