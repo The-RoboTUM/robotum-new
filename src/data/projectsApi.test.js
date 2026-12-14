@@ -19,7 +19,7 @@ vi.mock("@lib/supabaseClient", () => ({
   supabase: { from: vi.fn(() => builder({ data: [], error: null })) },
 }));
 
-const { fetchProjects, fetchFeaturedProjects, fetchProjectBySlug } = await import("./projectsApi");
+const { fetchProjects, fetchFeaturedProjects, fetchProjectBySlug, fetchCurrentProjectCategories } = await import("./projectsApi");
 
 const hidesHidden = () => calls.some(([m, col, val]) => m === "eq" && col === "show_on_website" && val === true);
 
@@ -30,6 +30,10 @@ describe("public project queries exclude hidden projects", () => {
 
   it("fetchProjects", async () => {
     await fetchProjects();
+    expect(hidesHidden()).toBe(true);
+  });
+  it("fetchCurrentProjectCategories", async () => {
+    await fetchCurrentProjectCategories();
     expect(hidesHidden()).toBe(true);
   });
   it("fetchFeaturedProjects", async () => {

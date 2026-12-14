@@ -11,8 +11,10 @@ import PageLoader from "@components/sections/common-sections/PageLoader";
 import { usePageTitle } from "@hooks/usePageTitle";
 import {
   filterProjects,
+  isCurrentProject,
   resolveActiveTab,
   splitByStatus,
+  tabsWithCurrentProjects,
 } from "@utils/projectFilters";
 
 // Top tabs come from the Supabase `project_category` enum - see
@@ -44,9 +46,20 @@ export default function Projects() {
     errorMessage: "Failed to load projects. Please try again later.",
   });
 
-  // top tabs, driven by the project_category enum
-  const { options: tabs, loading: tabsLoading } = useEnumOptions(
+  // top tabs, driven by the project_category enum - minus categories without
+  // any current project (paused/completed ones live in the About history).
+  const { options: categoryOptions, loading: tabsLoading } = useEnumOptions(
     ENUM_TYPES.PROJECT_CATEGORY,
+  );
+  const tabs = useMemo(
+    () =>
+      tabsWithCurrentProjects(
+        categoryOptions,
+        errorMsg
+          ? null
+          : projects.filter(isCurrentProject).map((p) => p.category),
+      ),
+    [categoryOptions, projects, errorMsg],
   );
 
   // The URL is the single source of truth for tab/search/tag, so the Navbar

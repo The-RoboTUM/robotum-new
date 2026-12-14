@@ -59,7 +59,7 @@ Path aliases (`vite.config.js` + `jsconfig.json`): `@ @assets @components @pages
 ## Routing constraints (don't break)
 - Projects use query params: `/projects?type=<project_category value>` (+ `?q=`, `?tag=`), currently `technical|operations|innovation-and-entrepreneurship` but driven by the DB enum. The Navbar projects dropdown depends on this - preserve it.
 - `/robocast` is a **separate page**, NOT a projects tab, and not in the navigation (the route still works for direct links).
-- `/projects` lists only active (or status-less) projects. Paused/completed ones appear on the About page history timeline (`/about#history`); their `/projects/:slug` pages still work.
+- `/projects` lists only active (or status-less) projects, and a category with no such project is hidden from both the page tabs and the Navbar dropdown (`fetchCurrentProjectCategories`, cached per page load). Paused/completed ones appear on the About page history timeline (`/about#history`); their `/projects/:slug` pages still work.
 - All routes must work on direct nav AND reload (deep links: `/events/:slug`, `/projects/:slug`).
 - Use `<Link>` for internal nav, not `<a>`.
 - `vercel.json` rewrites every path to `/index.html` (SPA fallback) - required for deep links and reloads; keep it.

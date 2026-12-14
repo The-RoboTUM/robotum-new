@@ -3,8 +3,10 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import Button from "@components/ui/Button";
 import * as assets from "@assets";
-import { ENUM_TYPES } from "@data";
+import { ENUM_TYPES, fetchCurrentProjectCategories } from "@data";
+import { useAsyncData } from "@hooks/useAsyncData";
 import { useEnumOptions } from "@hooks/useEnumOptions";
+import { tabsWithCurrentProjects } from "@utils/projectFilters";
 
 const NAV_LINKS = [
   { label: "Home", href: "/" },
@@ -83,12 +85,21 @@ export default function Navbar() {
 
   // Projects dropdown = the live project_category enum. (Robocast is not in
   // the navigation; it is linked from the About page history timeline.)
+  // Categories without any current project are hidden (null = not loaded
+  // yet / failed: show them all).
   const { options: projectCategories } = useEnumOptions(
     ENUM_TYPES.PROJECT_CATEGORY,
   );
+  const { data: currentCategories } = useAsyncData(
+    fetchCurrentProjectCategories,
+    [],
+  );
   const projectTabs = useMemo(
-    () => projectCategories.map(({ value, label }) => ({ label, key: value })),
-    [projectCategories],
+    () =>
+      tabsWithCurrentProjects(projectCategories, currentCategories).map(
+        ({ value, label }) => ({ label, key: value }),
+      ),
+    [projectCategories, currentCategories],
   );
 
   /* -----------------------------------------------------------------------

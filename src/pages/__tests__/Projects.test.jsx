@@ -8,6 +8,7 @@ const PROJECTS = [
   { slug: "hestia", name: "Hestia", category: "technical", status: "active", tags: [] },
   { slug: "puma", name: "Reply Puma Collab", category: "technical", status: "completed", tags: [] },
   { slug: "recruitment", name: "Recruitment", category: "operations", status: "active", tags: [] },
+  { slug: "old-pitch", name: "Old Pitch", category: "innovation", status: "completed", tags: [] },
 ];
 
 vi.mock("@data", () => ({
@@ -19,6 +20,7 @@ vi.mock("@hooks/useEnumOptions", () => ({
     options: [
       { value: "technical", label: "Technical" },
       { value: "operations", label: "Operations" },
+      { value: "innovation", label: "Innovation" },
     ],
     loading: false,
   }),
@@ -59,6 +61,20 @@ describe("Projects page", () => {
 
     expect(cardTitles()).toContain("Hestia");
     expect(cardTitles()).not.toContain("Recruitment");
+  });
+
+  it("hides category tabs that have no current project", async () => {
+    await renderAt("/projects");
+    const tabLabels = screen
+      .getAllByRole("button")
+      .map((b) => b.textContent)
+      .filter((t) => ["Technical", "Operations", "Innovation"].includes(t));
+    expect(tabLabels).toEqual(["Technical", "Operations"]);
+  });
+
+  it("falls back to the first tab when ?type= points at an empty category", async () => {
+    await renderAt("/projects?type=innovation");
+    expect(cardTitles()).toEqual(["Hestia"]);
   });
 
   it("lists only current projects (paused/completed live in the About history)", async () => {
