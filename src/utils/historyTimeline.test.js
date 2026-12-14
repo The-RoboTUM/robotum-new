@@ -32,7 +32,7 @@ describe("buildHistoryTimeline", () => {
     });
   });
 
-  it("dates paused projects at creation, completed ones 6 months later, skips active", () => {
+  it("dates paused and completed projects at their start, skips active", () => {
     const result = build({
       projects: [
         { slug: "p", name: "Paused", status: "paused", created_at: "2024-11-10T00:00:00Z" },
@@ -42,12 +42,9 @@ describe("buildHistoryTimeline", () => {
       ],
     });
     expect(titlesByChapter(result)).toEqual({
-      beginnings: ["Paused"],
-      "building-up": ["Completed"],
+      beginnings: ["Paused", "Completed"],
     });
-    const completed = result[1].items[0];
-    expect(completed.date.getUTCMonth()).toBe(4); // May 2025
-    expect(completed.to).toBe("/projects/c");
+    expect(result[0].items[1].to).toBe("/projects/c");
   });
 
   it("keeps only featured events that already ended, minus ones a milestone claims", () => {

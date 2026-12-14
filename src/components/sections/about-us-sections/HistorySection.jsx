@@ -17,7 +17,6 @@ import {
 import { useAsyncData } from "@hooks/useAsyncData";
 import { HISTORY_CHAPTERS, HISTORY_MILESTONES } from "@config/history";
 import { buildHistoryTimeline } from "@utils/historyTimeline";
-import { formatEnumLabel } from "@utils/formatCategory";
 
 // Same dot colours as the WhatIsRobotum pillars.
 const KIND_STYLES = {
@@ -85,10 +84,6 @@ function FoundersStrip({ founders }) {
 
 function CardBody({ item, founders, external }) {
   const kind = KIND_STYLES[item.kind];
-  const kindLabel =
-    item.kind === "project" && item.status
-      ? `${kind.label} · ${formatEnumLabel(item.status)}`
-      : kind.label;
 
   return (
     <>
@@ -101,7 +96,7 @@ function CardBody({ item, founders, external }) {
             >
               {item.dateLabel}
             </time>
-            <span className="chip">{kindLabel}</span>
+            <span className="chip">{kind.label}</span>
           </div>
           <h4 className="flex items-center gap-3 text-base font-semibold leading-snug text-white">
             {item.logo && (

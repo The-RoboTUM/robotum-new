@@ -6,9 +6,6 @@ import {
   PROJECT_STATUS_PAUSED,
 } from "@utils/projectFilters";
 
-/** Projects run about one semester: completed ones are dated this much later. */
-export const COMPLETED_PROJECT_OFFSET_MONTHS = 6;
-
 const MONTH_FMT = { month: "short", year: "numeric" };
 
 /** "2024-10" / "2024-10-05" / ISO timestamp -> Date (null if invalid). */
@@ -19,12 +16,6 @@ export function parseHistoryDate(value) {
     ? new Date(`${text}-01T00:00:00`)
     : new Date(text);
   return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function addMonths(date, months) {
-  const next = new Date(date);
-  next.setMonth(next.getMonth() + months);
-  return next;
 }
 
 function monthLabel(date) {
@@ -64,13 +55,12 @@ function milestoneItems(milestones, robocast) {
 function projectItems(projects) {
   return (projects ?? [])
     .map((p) => {
-      const created = parseHistoryDate(p.created_at);
-      if (!created) return null;
-      let date;
-      if (p.status === PROJECT_STATUS_PAUSED) date = created;
-      else if (p.status === PROJECT_STATUS_COMPLETED) {
-        date = addMonths(created, COMPLETED_PROJECT_OFFSET_MONTHS);
-      } else return null; // active / status-less: still on /projects
+      // Only past projects; active/status-less ones are still on /projects.
+      if (![PROJECT_STATUS_PAUSED, PROJECT_STATUS_COMPLETED].includes(p.status)) {
+        return null;
+      }
+      const date = parseHistoryDate(p.created_at); // start date
+      if (!date) return null;
       return {
         kind: "project",
         key: `project-${p.slug ?? p.id}`,
@@ -79,7 +69,6 @@ function projectItems(projects) {
         title: p.name,
         summary: p.summary,
         image: p.cover_url,
-        status: p.status,
         to: p.slug ? `/projects/${p.slug}` : undefined,
       };
     })
@@ -109,7 +98,7 @@ function eventItems(events, claimedSlugs, now) {
 
 /**
  * Merge config milestones with DB projects/events into chapters.
- * - paused project: dated at created_at; completed: created_at + 6 months;
+ * - paused/completed projects: dated at their start (created_at);
  *   active/status-less projects are skipped.
  * - events: featured and already ended; skipped if a milestone claims the slug.
  * - each item goes to the last chapter starting on/before its date (earlier
