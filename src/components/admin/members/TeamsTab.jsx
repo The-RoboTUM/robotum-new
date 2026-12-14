@@ -78,36 +78,56 @@ function buildTeams(members, projects) {
   return teams;
 }
 
-function TeamMemberGroup({ title, entries, tone, onSelect, selectedId }) {
+/**
+ * One team's people as a grid of names (up to 4 columns), active first,
+ * each with its status next to the name.
+ */
+function TeamMemberGrid({ entries, onSelect, selectedId, narrow }) {
+  if (entries.length === 0) {
+    return <p className="mt-3 text-xs text-white/40">Nobody on this team yet.</p>;
+  }
   return (
-    <div className="card-inset p-3">
-      <p className={`mb-2 text-[11px] uppercase tracking-[0.12em] ${tone}`}>
-        {title} · {entries.length}
-      </p>
-      {entries.length === 0 ? (
-        <p className="text-xs text-white/40">Nobody</p>
-      ) : (
-        <ul className="space-y-1">
-          {entries.map(({ member, role }) => (
-            <li key={member.id}>
-              <button
-                type="button"
-                onClick={() => onSelect(member)}
-                aria-pressed={selectedId === member.id}
-                className={`w-full rounded-md px-2 py-1 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                  selectedId === member.id
-                    ? "bg-accent/30 text-white"
-                    : "text-white/80 hover:bg-white/10 hover:text-white"
+    <ul
+      className={`mt-3 grid gap-1 sm:grid-cols-2 ${
+        narrow ? "xl:grid-cols-3" : "lg:grid-cols-3 xl:grid-cols-4"
+      }`}
+    >
+      {entries.map(({ member, role, status }) => {
+        const active = status === MEMBER_STATUS_ACTIVE;
+        return (
+          <li key={member.id} className="min-w-0">
+            <button
+              type="button"
+              onClick={() => onSelect(member)}
+              aria-pressed={selectedId === member.id}
+              className={`flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                selectedId === member.id
+                  ? "bg-accent/30 text-white"
+                  : "text-white/80 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <span
+                aria-hidden
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  active ? "bg-emerald-300" : "bg-white/30"
                 }`}
-              >
+              />
+              <span className="min-w-0 truncate">
                 <span className="font-medium">{member.fullName}</span>
                 {role && <span className="text-white/50"> · {role}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+              </span>
+              <span
+                className={`shrink-0 text-[10px] uppercase tracking-wide ${
+                  active ? "text-emerald-200/80" : "text-white/45"
+                }`}
+              >
+                {active ? "Active" : "Inactive"}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -333,12 +353,7 @@ export default function TeamsTab({ members, projects, departments, onSaved, onEr
                   : "No teams match these filters."}
             </p>
           ) : (
-            // Two teams side by side when the list has the full width.
-            <ul
-              className={`grid items-start gap-3 ${
-                editorOpen ? "" : "lg:grid-cols-2"
-              }`}
-            >
+            <ul className="space-y-3">
               {visibleTeams.map((team) => (
                 <li key={team.id} className="card-surface p-4 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -358,22 +373,15 @@ export default function TeamsTab({ members, projects, departments, onSaved, onEr
                       </span>
                     )}
                   </p>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <TeamMemberGroup
-                      title="Active"
-                      tone="text-emerald-200/80"
-                      entries={team.active}
-                      selectedId={selectedId}
-                      onSelect={handleTeamMemberClick(team)}
-                    />
-                    <TeamMemberGroup
-                      title="Inactive"
-                      tone="text-white/50"
-                      entries={team.inactive}
-                      selectedId={selectedId}
-                      onSelect={handleTeamMemberClick(team)}
-                    />
-                  </div>
+                  <TeamMemberGrid
+                    entries={[
+                      ...team.active.map((e) => ({ ...e, status: MEMBER_STATUS_ACTIVE })),
+                      ...team.inactive.map((e) => ({ ...e, status: MEMBER_STATUS_INACTIVE })),
+                    ]}
+                    selectedId={selectedId}
+                    onSelect={handleTeamMemberClick(team)}
+                    narrow={editorOpen}
+                  />
                 </li>
               ))}
             </ul>
