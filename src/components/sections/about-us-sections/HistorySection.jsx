@@ -224,7 +224,7 @@ export default function HistorySection() {
       className="section-container scroll-mt-16 font-sans text-white section-dark-secondary surface-pattern"
       aria-labelledby="history-heading"
     >
-      <div className="mx-auto max-w-6xl">
+      <div>
         <header className="mb-10 max-w-2xl">
           <p className="mb-2 text-xs uppercase tracking-widest text-white/60">
             Since 2024
