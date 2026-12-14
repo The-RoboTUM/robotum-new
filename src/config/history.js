@@ -97,8 +97,8 @@ export const HISTORY_MILESTONES = [
   },
   {
     id: "rome-open",
-    date: "2026-04", // TODO confirm month
-    dateLabel: "2026",
+    date: "2026-10",
+    dateLabel: "Oct 2026",
     title: "FC Isar Robotics at RoboCup Rome Open",
     summary:
       "Our humanoid football team, FC Isar Robotics, competes at the RoboCup Rome Open 2026.",
