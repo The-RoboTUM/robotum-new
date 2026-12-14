@@ -22,31 +22,20 @@ function monthLabel(date) {
   return date.toLocaleDateString("en-US", MONTH_FMT);
 }
 
-function milestoneItems(milestones, robocast) {
+function milestoneItems(milestones) {
   return milestones
     .map((m) => {
-      let date = parseHistoryDate(m.date);
-      let { dateLabel, summary } = m;
-      if (m.robocast && robocast?.firstPublishedAt) {
-        const first = parseHistoryDate(robocast.firstPublishedAt);
-        if (first) {
-          date = first;
-          dateLabel = monthLabel(first);
-        }
-      }
-      if (m.robocast && robocast?.count > 0) {
-        const episodes = `${robocast.count} episode${robocast.count === 1 ? "" : "s"} so far.`;
-        summary = summary ? `${summary} ${episodes}` : episodes;
-      }
+      const date = parseHistoryDate(m.date);
       if (!date) return null;
       return {
         ...m,
         kind: "milestone",
         key: `milestone-${m.id}`,
         date,
-        dateLabel: dateLabel ?? monthLabel(date),
-        summary,
-        to: m.to ?? (m.eventSlug && !m.href ? `/events/${m.eventSlug}` : undefined),
+        dateLabel: m.dateLabel ?? monthLabel(date),
+        to:
+          m.to ??
+          (m.eventSlug && !m.href ? `/events/${m.eventSlug}` : undefined),
       };
     })
     .filter(Boolean);
@@ -56,7 +45,9 @@ function projectItems(projects) {
   return (projects ?? [])
     .map((p) => {
       // Only past projects; active/status-less ones are still on /projects.
-      if (![PROJECT_STATUS_PAUSED, PROJECT_STATUS_COMPLETED].includes(p.status)) {
+      if (
+        ![PROJECT_STATUS_PAUSED, PROJECT_STATUS_COMPLETED].includes(p.status)
+      ) {
         return null;
       }
       const date = parseHistoryDate(p.created_at); // start date
@@ -109,14 +100,13 @@ export function buildHistoryTimeline({
   milestones = [],
   projects = [],
   events = [],
-  robocast = null,
   now = new Date(),
 }) {
   const claimedSlugs = new Set(
     milestones.map((m) => m.eventSlug).filter(Boolean),
   );
   const items = [
-    ...milestoneItems(milestones, robocast),
+    ...milestoneItems(milestones),
     ...projectItems(projects),
     ...eventItems(events, claimedSlugs, now),
   ].sort((a, b) => a.date - b.date);

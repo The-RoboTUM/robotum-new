@@ -45,7 +45,7 @@ Path aliases (`vite.config.js` + `jsconfig.json`): `@ @assets @components @pages
 
 **Fundraising number** (Home "Support our mission" section): hardcoded in `src/config/fundraising.js`. To update the amount raised, edit `raisedAmount` and redeploy - not stored in Supabase.
 
-**About page history** ("Our History" timeline): chapters and hand-written milestones live in `src/config/history.js` (edit and redeploy). Founders, paused/completed projects (dated at their start, `created_at`; no status shown), featured past events and the Robocast start date are merged in from Supabase by `src/utils/historyTimeline.js`.
+**About page history** ("Our History" timeline): chapters and hand-written milestones live in `src/config/history.js` (edit and redeploy). Founders, paused/completed projects (dated at their start, `created_at`; no status shown), and featured past events are merged in from Supabase by `src/utils/historyTimeline.js`.
 
 ## Data & API rules (IMPORTANT)
 - **All** data access goes through `src/data/*Api.js`. **UI never calls Supabase directly** - including auth (`src/data/authApi.js` wraps `supabase.auth.*` + `profiles`).
@@ -58,7 +58,7 @@ Path aliases (`vite.config.js` + `jsconfig.json`): `@ @assets @components @pages
 
 ## Routing constraints (don't break)
 - Projects use query params: `/projects?type=<project_category value>` (+ `?q=`, `?tag=`), currently `technical|operations|innovation-and-entrepreneurship` but driven by the DB enum. The Navbar projects dropdown depends on this - preserve it.
-- `/robocast` is a **separate page**, NOT a projects tab, and not in the navigation: it is linked only from the About page history timeline.
+- `/robocast` is a **separate page**, NOT a projects tab, and not in the navigation (the route still works for direct links).
 - `/projects` lists only active (or status-less) projects. Paused/completed ones appear on the About page history timeline (`/about#history`); their `/projects/:slug` pages still work.
 - All routes must work on direct nav AND reload (deep links: `/events/:slug`, `/projects/:slug`).
 - Use `<Link>` for internal nav, not `<a>`.

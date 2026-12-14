@@ -74,13 +74,4 @@ describe("buildHistoryTimeline", () => {
     expect(result.map((c) => c.id)).toEqual(["building-up"]);
     expect(result[0].items.map((i) => i.title)).toEqual(["Early", "Late"]);
   });
-
-  it("dates the Robocast milestone from the first episode and adds the count", () => {
-    const result = build({
-      milestones: [{ id: "rc", date: "2025-03", title: "Robocast", summary: "Podcast.", robocast: true }],
-      robocast: { firstPublishedAt: "2026-02-10T00:00:00Z", count: 4 },
-    });
-    expect(result[0].id).toBe("european");
-    expect(result[0].items[0].summary).toBe("Podcast. 4 episodes so far.");
-  });
 });

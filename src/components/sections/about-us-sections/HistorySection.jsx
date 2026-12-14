@@ -1,19 +1,14 @@
 // About page "Our History": a chaptered vertical timeline.
 // - Milestones + chapters: src/config/history.js (edit + redeploy)
 // - Founders (Founders membership), paused/completed projects, featured past
-//   events and the Robocast start date come from Supabase.
+//   events come from Supabase.
 // Merge/date rules live in src/utils/historyTimeline.js.
 import { useEffect, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
 import * as assets from "@assets";
 import Button from "@components/ui/Button";
 import ImageFrame from "@components/ui/ImageFrame";
-import {
-  fetchEvents,
-  fetchFounders,
-  fetchProjects,
-  fetchPublishedRobocastEpisodes,
-} from "@data";
+import { fetchEvents, fetchFounders, fetchProjects } from "@data";
 import { useAsyncData } from "@hooks/useAsyncData";
 import { HISTORY_CHAPTERS, HISTORY_MILESTONES } from "@config/history";
 import { buildHistoryTimeline } from "@utils/historyTimeline";
@@ -182,19 +177,6 @@ export default function HistorySection() {
   const projects = useAsyncData(fetchProjects, [], { initialData: [] });
   const events = useAsyncData(fetchEvents, [], { initialData: [] });
   const founders = useAsyncData(fetchFounders, [], { initialData: [] });
-  const episodes = useAsyncData(fetchPublishedRobocastEpisodes, [], {
-    initialData: [],
-  });
-
-  const robocast = useMemo(() => {
-    const list = episodes.data ?? [];
-    const dates = list
-      .map((e) => e.published_at || e.created_at)
-      .filter(Boolean)
-      .sort();
-    return { firstPublishedAt: dates[0] ?? null, count: list.length };
-  }, [episodes.data]);
-
   const chapters = useMemo(
     () =>
       buildHistoryTimeline({
@@ -202,9 +184,8 @@ export default function HistorySection() {
         milestones: HISTORY_MILESTONES,
         projects: projects.data ?? [],
         events: events.data ?? [],
-        robocast,
       }),
-    [projects.data, events.data, robocast],
+    [projects.data, events.data],
   );
 
   const loadingDb = projects.loading || events.loading;

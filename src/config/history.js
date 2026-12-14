@@ -1,6 +1,6 @@
 // About page "Our History" timeline: chapters + hand-written milestones.
-// Founders, paused/completed projects, featured past events and the Robocast
-// date are loaded from Supabase and merged in by buildHistoryTimeline
+// Founders, paused/completed projects and featured past events are loaded
+// from Supabase and merged in by buildHistoryTimeline
 // (src/utils/historyTimeline.js). Edit this file and redeploy to change the copy.
 //
 // Rule: anything that exists as an event or project in Supabase is NOT
@@ -15,8 +15,7 @@
 //   showFounders  render the Founders membership under this card
 //   logo          imported image shown next to the title
 //   image         imported picture shown like an event/project cover
-//   robocast      date + episode count come from the published episodes
-import { esraLogo, robocastHeroImg } from "@assets";
+import { esraLogo } from "@assets";
 
 /** Each item lands in the last chapter whose `from` is <= its date. */
 export const HISTORY_CHAPTERS = [
@@ -62,17 +61,6 @@ export const HISTORY_MILESTONES = [
     summary:
       "Over 60 students now work together in MIRMI's Autonomous Systems Hub in Garching - among other things on a humanoid robot designed to run faster than 15 km/h.",
     href: "https://www.mirmi.tum.de/en/mirmi/news/article/autonomous-systems-hub-schon-drei-start-ups-und-eine-studierendeninitiative-vor-ort/",
-  },
-  {
-    id: "robocast",
-    // Fallback only: the real date is the first published episode. TODO confirm
-    date: "2025-03",
-    title: "Robocast goes live",
-    summary:
-      "Our podcast about robotics, research and the people building it.",
-    to: "/robocast",
-    image: robocastHeroImg,
-    robocast: true,
   },
   {
     // https://x.com/lukas_m_ziegler/status/2013575028701360303
