@@ -1,7 +1,7 @@
 // src/components/admin/members/MembershipsTab.jsx
 // Who holds which club membership (Founders, Seniors, Project Leads, …) +
 // editor for one member's memberships (member_memberships).
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { logger } from "@utils/logger";
 import Button from "@components/ui/Button";
 import AdminListHeader from "@components/admin/AdminListHeader";
@@ -101,6 +101,22 @@ export default function MembershipsTab({ members, membershipOptions, onSaved, on
   const [filter, setFilter] = useState(FILTER_ALL);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState("");
+  // The editor only takes space when asked for (header button / Manage).
+  const [editorOpen, setEditorOpen] = useState(false);
+
+  const openEditor = (memberId = "") => {
+    setSelectedId(memberId);
+    setEditorOpen(true);
+  };
+  const closeEditor = () => {
+    setSelectedId("");
+    setEditorOpen(false);
+  };
+
+  // The panel only mounts once opened, so reveal it after that render.
+  useEffect(() => {
+    if (editorOpen) revealEditor(editorRef);
+  }, [editorOpen, selectedId]);
 
   // Deleted members are hidden; graduated founders etc. still count.
   const roster = useMemo(
@@ -148,9 +164,19 @@ export default function MembershipsTab({ members, membershipOptions, onSaved, on
     membershipOptions.find((o) => o.value === type)?.label ?? type;
 
   return (
-    <div className="grid items-start gap-8 md:grid-cols-[2fr_minmax(0,1.5fr)]">
-      <div>
-        <AdminListHeader title="Club memberships" count={filtered.length} />
+    <div
+      className={`grid items-start gap-8 ${
+        editorOpen ? "md:grid-cols-[2fr_minmax(0,1.5fr)]" : ""
+      }`}
+    >
+      <div className="min-w-0">
+        <AdminListHeader
+          title="Club memberships"
+          count={filtered.length}
+          buttonLabel="Manage membership"
+          buttonVariant="primary"
+          onButtonClick={() => openEditor()}
+        />
 
         <MemberFilterChips
           label="Filter by membership"
@@ -192,10 +218,7 @@ export default function MembershipsTab({ members, membershipOptions, onSaved, on
                   <Button
                     size="xs"
                     variant="secondary"
-                    onClick={() => {
-                      setSelectedId(member.id);
-                      revealEditor(editorRef);
-                    }}
+                    onClick={() => openEditor(member.id)}
                   >
                     {canWrite ? "Manage" : "View"}
                   </Button>
@@ -218,34 +241,37 @@ export default function MembershipsTab({ members, membershipOptions, onSaved, on
         <AdminPagination {...paginationProps} />
       </div>
 
-      <div ref={editorRef} className="scroll-mt-32">
-        <AdminSideCard
-          title="Manage club membership"
-          lockWhenReadOnly={false}
-          description="Tick every membership a person holds - e.g. Seniors + Project Leads for a senior project lead."
-        >
-          <div className="space-y-4">
-            <MemberSelect
-              id="memberships-member"
-              members={roster}
-              value={selectedId}
-              onChange={setSelectedId}
-            />
-            {selected && (
-              <fieldset disabled={!canWrite} className="min-w-0 disabled:opacity-70">
-              <MembershipEditor
-                // Re-seed the draft whenever the member or their saved data changes.
-                key={`${selected.id}:${selected.memberships.join("|")}`}
-                member={selected}
-                membershipOptions={membershipOptions}
-                onSaved={onSaved}
-                onError={onError}
+      {editorOpen && (
+        <div ref={editorRef} className="scroll-mt-32">
+          <AdminSideCard
+            title="Manage club membership"
+            lockWhenReadOnly={false}
+            onClose={closeEditor}
+            description="Tick every membership a person holds - e.g. Seniors + Project Leads for a senior project lead."
+          >
+            <div className="space-y-4">
+              <MemberSelect
+                id="memberships-member"
+                members={roster}
+                value={selectedId}
+                onChange={setSelectedId}
               />
-              </fieldset>
-            )}
-          </div>
-        </AdminSideCard>
-      </div>
+              {selected && (
+                <fieldset disabled={!canWrite} className="min-w-0 disabled:opacity-70">
+                <MembershipEditor
+                  // Re-seed the draft whenever the member or their saved data changes.
+                  key={`${selected.id}:${selected.memberships.join("|")}`}
+                  member={selected}
+                  membershipOptions={membershipOptions}
+                  onSaved={onSaved}
+                  onError={onError}
+                />
+                </fieldset>
+              )}
+            </div>
+          </AdminSideCard>
+        </div>
+      )}
     </div>
   );
 }
