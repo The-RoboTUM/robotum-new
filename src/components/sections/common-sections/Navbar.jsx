@@ -20,15 +20,6 @@ const NAV_LINKS = [
   { label: "Join us", href: "/join" },
 ];
 
-// Robocast is a standalone route, not a projects tab - it is appended after
-// the project_category enum values, which are loaded from Supabase.
-const ROBOCAST_TAB = {
-  label: "Robocast",
-  key: "robocast",
-  mode: "route",
-  href: "/robocast",
-};
-
 function ChevronIcon({ open, className = "h-3 w-3" }) {
   return (
     <svg
@@ -90,19 +81,13 @@ export default function Navbar() {
   const { hash: currentHash, pathname } = useLocation();
   const navigate = useNavigate();
 
-  // Projects dropdown = live project_category enum + the Robocast route.
+  // Projects dropdown = the live project_category enum. (Robocast is not in
+  // the navigation; it is linked from the About page history timeline.)
   const { options: projectCategories } = useEnumOptions(
     ENUM_TYPES.PROJECT_CATEGORY,
   );
   const projectTabs = useMemo(
-    () => [
-      ...projectCategories.map(({ value, label }) => ({
-        label,
-        key: value,
-        mode: "tab",
-      })),
-      ROBOCAST_TAB,
-    ],
+    () => projectCategories.map(({ value, label }) => ({ label, key: value })),
     [projectCategories],
   );
 
@@ -118,14 +103,6 @@ export default function Navbar() {
 
   const handleSelectProjects = useCallback(
     (tab) => {
-      // Robocast → separate route
-      if (tab?.mode === "route" && tab.href) {
-        navigate(tab.href);
-        closeAllMenus();
-        return;
-      }
-
-      // Default → projects tabs
       const key = tab?.key || projectTabs[0]?.key;
       navigate(key ? `/projects?type=${key}` : "/projects");
       closeAllMenus();
@@ -302,9 +279,7 @@ export default function Navbar() {
           <ul className="ml-auto hidden items-center gap-4 md:flex md:gap-3 lg:gap-4">
             {NAV_LINKS.map((link) => {
               if (link.dropdown) {
-                const isActive =
-                  pathname.startsWith("/projects") ||
-                  pathname.startsWith("/robocast");
+                const isActive = pathname.startsWith("/projects");
 
                 // The label goes to /projects (first category tab); only the
                 // arrow opens the category menu.

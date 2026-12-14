@@ -13,8 +13,8 @@ const WhatIsRobotum = lazy(
 const TeamSection = lazy(
   () => import("@components/sections/about-us-sections/TeamSection"),
 );
-const PreviousEventsSection = lazy(
-  () => import("@components/sections/about-us-sections/PreviousEventsSection"),
+const HistorySection = lazy(
+  () => import("@components/sections/about-us-sections/HistorySection"),
 );
 
 const About = () => {
@@ -28,7 +28,7 @@ const About = () => {
       <Suspense fallback={<PageLoader />}>
         <WhatIsRobotum />
         <TeamSection />
-        <PreviousEventsSection />
+        <HistorySection />
       </Suspense>
       <FooterSection />
     </>

@@ -61,10 +61,9 @@ describe("Projects page", () => {
     expect(cardTitles()).not.toContain("Recruitment");
   });
 
-  it("shows paused/completed projects in a Project history section", async () => {
+  it("lists only current projects (paused/completed live in the About history)", async () => {
     await renderAt("/projects?type=technical");
-    const history = screen.getByRole("region", { name: "Project history" });
-    expect(history.textContent).toContain("Reply Puma Collab");
-    expect(history.textContent).not.toContain("Hestia");
+    expect(cardTitles()).toEqual(["Hestia"]);
+    expect(screen.queryByRole("region", { name: "Project history" })).toBeNull();
   });
 });

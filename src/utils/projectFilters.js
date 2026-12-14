@@ -28,12 +28,20 @@ export function filterProjects(projects, { category, query = "", tag = "" }) {
   });
 }
 
-/** Active (or status-less) projects are current; paused/completed are history. */
+// project_status values the code reasons about (full list: the DB enum).
+export const PROJECT_STATUS_ACTIVE = "active";
+export const PROJECT_STATUS_PAUSED = "paused";
+export const PROJECT_STATUS_COMPLETED = "completed";
+
+/**
+ * Active (or status-less) projects are current and listed on /projects;
+ * paused/completed ones live on the About page history timeline.
+ */
 export function splitByStatus(projects) {
   const current = [];
   const past = [];
   for (const p of projects) {
-    (!p.status || p.status === "active" ? current : past).push(p);
+    (!p.status || p.status === PROJECT_STATUS_ACTIVE ? current : past).push(p);
   }
   return { current, past };
 }
