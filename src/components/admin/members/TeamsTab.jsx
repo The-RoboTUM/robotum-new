@@ -140,6 +140,12 @@ export default function TeamsTab({ members, projects, departments, onSaved, onEr
 
   // Each filter's counts respect the other filter, so the numbers always
   // match what clicking the chip would show.
+  // "No team" sits with the categories: it shows only people without any
+  // project assignment (the project status filter doesn't apply to them).
+  const unassignedCount = unassignedTeam
+    ? unassignedTeam.active.length + unassignedTeam.inactive.length
+    : 0;
+  const showUnassignedOnly = categoryFilter === UNASSIGNED_ID;
   const categoryChips = [
     { value: ALL, label: "All", count: projectTeams.filter((t) => matchesStatus(t)).length },
     ...categoryOptions.map((o) => ({
@@ -147,6 +153,7 @@ export default function TeamsTab({ members, projects, departments, onSaved, onEr
       label: o.label,
       count: projectTeams.filter((t) => matchesStatus(t) && matchesCategory(t, o.value)).length,
     })),
+    { value: UNASSIGNED_ID, label: "No team", count: unassignedCount },
   ];
   const statusChips = [
     { value: ALL, label: "All", count: projectTeams.filter((t) => matchesCategory(t)).length },
@@ -162,10 +169,11 @@ export default function TeamsTab({ members, projects, departments, onSaved, onEr
   );
   // People without a team have no category/status; show them unless a
   // category is picked.
-  const visibleTeams =
-    unassignedTeam && categoryFilter === ALL
-      ? [...filteredProjectTeams, unassignedTeam]
-      : filteredProjectTeams;
+  let visibleTeams = filteredProjectTeams;
+  if (showUnassignedOnly) visibleTeams = unassignedTeam ? [unassignedTeam] : [];
+  else if (unassignedTeam && categoryFilter === ALL) {
+    visibleTeams = [...filteredProjectTeams, unassignedTeam];
+  }
 
   const pickable = useMemo(
     () => members.filter((m) => m.status !== MEMBER_STATUS_DELETED),
@@ -283,8 +291,8 @@ export default function TeamsTab({ members, projects, departments, onSaved, onEr
       >
         <div className="min-w-0">
           <AdminListHeader
-            title="Members per team"
-            count={filteredProjectTeams.length}
+            title={showUnassignedOnly ? "People without a team" : "Members per team"}
+            count={showUnassignedOnly ? unassignedCount : filteredProjectTeams.length}
             buttonLabel="Assign member"
             buttonVariant="primary"
             onButtonClick={() => {
@@ -302,24 +310,35 @@ export default function TeamsTab({ members, projects, departments, onSaved, onEr
             value={categoryFilter}
             onChange={setCategoryFilter}
           />
-          <p className="mb-1.5 text-[11px] uppercase tracking-[0.12em] text-white/40">
-            Project status
-          </p>
-          <MemberFilterChips
-            label="Filter teams by project status"
-            options={statusChips}
-            value={statusFilter}
-            onChange={setStatusFilter}
-          />
+          {!showUnassignedOnly && (
+            <>
+              <p className="mb-1.5 text-[11px] uppercase tracking-[0.12em] text-white/40">
+                Project status
+              </p>
+              <MemberFilterChips
+                label="Filter teams by project status"
+                options={statusChips}
+                value={statusFilter}
+                onChange={setStatusFilter}
+              />
+            </>
+          )}
 
           {visibleTeams.length === 0 ? (
             <p className="text-sm text-white/60">
-              {projects.length === 0
-                ? "No projects yet. Create one under Projects first."
-                : "No teams match these filters."}
+              {showUnassignedOnly
+                ? "Everyone on the roster is on a team."
+                : projects.length === 0
+                  ? "No projects yet. Create one under Projects first."
+                  : "No teams match these filters."}
             </p>
           ) : (
-            <ul className="space-y-3">
+            // Two teams side by side when the list has the full width.
+            <ul
+              className={`grid items-start gap-3 ${
+                editorOpen ? "" : "lg:grid-cols-2"
+              }`}
+            >
               {visibleTeams.map((team) => (
                 <li key={team.id} className="card-surface p-4 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
