@@ -6,7 +6,7 @@
 //   them as active and backend automation fills in robotum_email.
 // - Status changes can set off DB automation (see STATUS_SIDE_EFFECTS):
 //   graduated -> make_alumni, deleted -> full offboarding.
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { logger } from "@utils/logger";
 import Button from "@components/ui/Button";
 import AdminListHeader from "@components/admin/AdminListHeader";
@@ -66,6 +66,8 @@ export default function DirectoryTab({ members, statusOptions, onSaved, onError 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState(FILTER_ALL);
   const [editingId, setEditingId] = useState(null); // null = new member
+  // The editor only takes space when asked for (Add member / Edit / View).
+  const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
 
@@ -108,6 +110,16 @@ export default function DirectoryTab({ members, statusOptions, onSaved, onError 
     setForm(emptyForm());
   };
 
+  const closeEditor = () => {
+    startNew();
+    setEditorOpen(false);
+  };
+
+  // The panel only mounts once opened, so reveal it after that render.
+  useEffect(() => {
+    if (editorOpen) revealEditor(editorRef);
+  }, [editorOpen, editingId]);
+
   const startEdit = (member) => {
     setEditingId(member.id);
     setForm({
@@ -121,7 +133,7 @@ export default function DirectoryTab({ members, statusOptions, onSaved, onError 
       linkedinUrl: member.linkedinUrl,
       status: member.status,
     });
-    revealEditor(editorRef);
+    setEditorOpen(true);
   };
 
   const handleChange = (event) => {
@@ -157,7 +169,7 @@ export default function DirectoryTab({ members, statusOptions, onSaved, onError 
             ? `Saved ${form.fullName} - status is now ${labelOf(status)}.`
             : `Saved ${form.fullName}.`,
       );
-      startNew();
+      closeEditor();
     } catch (err) {
       logger.error("Error saving member:", err);
       onError(err.message || "Failed to save member.");
@@ -170,7 +182,7 @@ export default function DirectoryTab({ members, statusOptions, onSaved, onError 
     if (!confirmStatus(member.fullName, MEMBER_STATUS_DELETED)) return;
     try {
       await adminSetMemberStatus(member.id, MEMBER_STATUS_DELETED);
-      if (editingId === member.id) startNew();
+      if (editingId === member.id) closeEditor();
       onSaved(`${member.fullName} was deleted and is being offboarded.`);
     } catch (err) {
       logger.error("Error deleting member:", err);
@@ -179,15 +191,20 @@ export default function DirectoryTab({ members, statusOptions, onSaved, onError 
   };
 
   return (
-    <div className="grid items-start gap-8 md:grid-cols-[2fr_minmax(0,1.5fr)]">
-      <div>
+    <div
+      className={`grid items-start gap-8 ${
+        editorOpen ? "md:grid-cols-[2fr_minmax(0,1.5fr)]" : ""
+      }`}
+    >
+      <div className="min-w-0">
         <AdminListHeader
           title="Members"
           count={visible.length}
-          buttonLabel="+ New member"
+          buttonLabel="Add member"
+          buttonVariant="primary"
           onButtonClick={() => {
             startNew();
-            revealEditor(editorRef);
+            setEditorOpen(true);
           }}
         />
 
@@ -259,76 +276,77 @@ export default function DirectoryTab({ members, statusOptions, onSaved, onError 
         <AdminPagination {...paginationProps} />
       </div>
 
-      <div ref={editorRef} className="scroll-mt-32">
-        <AdminSideCard
-          title={editing ? "Edit member" : "New member"}
-          description={
-            editing
-              ? "Update personal details or status. Graduated and Deleted start automatic offboarding."
-              : "Add a new person to the club registry. They start as active; their roboTUM Google account and email are created automatically."
-          }
-        >
-          <form className="space-y-4" onSubmit={handleSubmit}>
-            {TEXT_FIELDS.filter((field) => editing || !field.editOnly).map((field) => (
-              <div key={field.name} className="space-y-1">
-                <label htmlFor={`directory-${field.name}`} className="text-xs text-white/70">
-                  {field.label}
-                  {field.required && <span className="text-white/40"> *</span>}
-                </label>
-                <input
-                  id={`directory-${field.name}`}
-                  name={field.name}
-                  type={field.type}
-                  inputMode={field.inputMode}
-                  required={field.required}
-                  value={form[field.name]}
-                  onChange={handleChange}
-                  className="field-input"
-                  placeholder={field.placeholder}
-                />
-              </div>
-            ))}
+      {editorOpen && (
+        <div ref={editorRef} className="scroll-mt-32">
+          <AdminSideCard
+            title={editing ? "Edit member" : "New member"}
+            onClose={closeEditor}
+            description={
+              editing
+                ? "Update personal details or status. Graduated and Deleted start automatic offboarding."
+                : "Add a new person to the club registry. They start as active; their roboTUM Google account and email are created automatically."
+            }
+          >
+            <form className="space-y-4" onSubmit={handleSubmit}>
+              {TEXT_FIELDS.filter((field) => editing || !field.editOnly).map((field) => (
+                <div key={field.name} className="space-y-1">
+                  <label htmlFor={`directory-${field.name}`} className="text-xs text-white/70">
+                    {field.label}
+                    {field.required && <span className="text-white/40"> *</span>}
+                  </label>
+                  <input
+                    id={`directory-${field.name}`}
+                    name={field.name}
+                    type={field.type}
+                    inputMode={field.inputMode}
+                    required={field.required}
+                    value={form[field.name]}
+                    onChange={handleChange}
+                    className="field-input"
+                    placeholder={field.placeholder}
+                  />
+                </div>
+              ))}
 
-            {editing && (
-              <div className="space-y-1">
-                <label htmlFor="directory-status" className="text-xs text-white/70">
-                  Status
-                </label>
-                <select
-                  id="directory-status"
-                  name="status"
-                  value={form.status}
-                  onChange={handleChange}
-                  className="field-input"
-                >
-                  {statusOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <MemberStatusTiming member={editing} statusLabel={labelOf(editing.status)} />
-                {editing.status === MEMBER_STATUS_DELETED && form.status !== MEMBER_STATUS_DELETED && (
-                  <p className="text-xs text-amber-200/90">
-                    Restoring doesn’t bring back their teams, memberships or tool access - re-add those by hand.
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2">
               {editing && (
-                <Button type="button" variant="secondary" size="sm" onClick={startNew}>
+                <div className="space-y-1">
+                  <label htmlFor="directory-status" className="text-xs text-white/70">
+                    Status
+                  </label>
+                  <select
+                    id="directory-status"
+                    name="status"
+                    value={form.status}
+                    onChange={handleChange}
+                    className="field-input"
+                  >
+                    {statusOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <MemberStatusTiming member={editing} statusLabel={labelOf(editing.status)} />
+                  {editing.status === MEMBER_STATUS_DELETED && form.status !== MEMBER_STATUS_DELETED && (
+                    <p className="text-xs text-amber-200/90">
+                      Restoring doesn’t bring back their teams, memberships or tool access - re-add those by hand.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="secondary" size="sm" onClick={closeEditor}>
                   Cancel
                 </Button>
-              )}
-              <Button type="submit" variant="primary" size="sm" disabled={saving}>
-                {saving ? "Saving…" : editing ? "Save member" : "Add member"}
-              </Button>
-            </div>
-          </form>
-        </AdminSideCard>
-      </div>
+                <Button type="submit" variant="primary" size="sm" disabled={saving}>
+                  {saving ? "Saving…" : editing ? "Save member" : "Add member"}
+                </Button>
+              </div>
+            </form>
+          </AdminSideCard>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { supabase } from "@lib/supabaseClient";
 import { logger } from "@utils/logger";
+import { isCurrentProject } from "@utils/projectFilters";
 import { pageRange } from "./pagination";
 import {
   deletePublicImageByUrl,
@@ -57,6 +58,37 @@ export async function fetchFeaturedProjects({ limit } = {}) {
   }
 
   return data ?? [];
+}
+
+// Cached per page load: the Navbar (on every page) asks for this on each mount.
+let currentCategoriesPromise = null;
+
+/**
+ * Category values that have at least one current (active / status-less)
+ * public project - the Navbar dropdown hides the others. Never throws:
+ * resolves to null on failure (callers then show every category).
+ */
+export function fetchCurrentProjectCategories() {
+  if (!currentCategoriesPromise) {
+    currentCategoriesPromise = supabase
+      .from("projects")
+      .select("category, status")
+      .eq("show_on_website", true)
+      .then(({ data, error }) => {
+        if (error) throw error;
+        return [
+          ...new Set(
+            (data ?? []).filter(isCurrentProject).map((p) => p.category),
+          ),
+        ];
+      })
+      .catch((err) => {
+        logger.error("Error loading project categories:", err);
+        currentCategoriesPromise = null; // retry on the next mount
+        return null;
+      });
+  }
+  return currentCategoriesPromise;
 }
 
 /**

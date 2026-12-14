@@ -3,8 +3,10 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import Button from "@components/ui/Button";
 import * as assets from "@assets";
-import { ENUM_TYPES } from "@data";
+import { ENUM_TYPES, fetchCurrentProjectCategories } from "@data";
+import { useAsyncData } from "@hooks/useAsyncData";
 import { useEnumOptions } from "@hooks/useEnumOptions";
+import { tabsWithCurrentProjects } from "@utils/projectFilters";
 
 const NAV_LINKS = [
   { label: "Home", href: "/" },
@@ -20,31 +22,34 @@ const NAV_LINKS = [
   { label: "Join us", href: "/join" },
 ];
 
-// Robocast is a standalone route, not a projects tab - it is appended after
-// the project_category enum values, which are loaded from Supabase.
-const ROBOCAST_TAB = {
-  label: "Robocast",
-  key: "robocast",
-  mode: "route",
-  href: "/robocast",
-};
+function ChevronIcon({ open, className = "h-3 w-3" }) {
+  return (
+    <svg
+      className={`${className} transition-transform ${open ? "rotate-180" : ""}`}
+      viewBox="0 0 12 8"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden
+    >
+      <path
+        d="M1.5 1.5L6 6L10.5 1.5"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
-function ProjectDropdown({
-  open,
-  tabs,
-  onEnter,
-  onLeave,
-  onItemClick,
-  onSelect,
-}) {
+function ProjectDropdown({ open, tabs, onItemClick, onSelect }) {
   if (!open) return null;
 
   return (
     <div
+      id="projects-menu"
       role="menu"
       className="absolute left-0 top-full mt-2 min-w-52 rounded-xl bg-elevated-2/90 px-2.5 py-2.5 shadow-card-lg ring-1 ring-white/10 z-50 backdrop-blur-md"
-      onMouseEnter={onEnter}
-      onMouseLeave={onLeave}
     >
       {tabs.map((tab) => (
         <button
@@ -71,42 +76,35 @@ export default function Navbar() {
   const [isProjectsMobileOpen, setIsProjectsMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
-  const hoverTimeoutRef = useRef(null);
   const navRef = useRef(null);
+  const projectsItemRef = useRef(null);
   const mobileMenuRef = useRef(null);
 
   const { hash: currentHash, pathname } = useLocation();
   const navigate = useNavigate();
 
-  // Projects dropdown = live project_category enum + the Robocast route.
+  // Projects dropdown = the live project_category enum. (Robocast is not in
+  // the navigation; it is linked from the About page history timeline.)
+  // Categories without any current project are hidden (null = not loaded
+  // yet / failed: show them all).
   const { options: projectCategories } = useEnumOptions(
     ENUM_TYPES.PROJECT_CATEGORY,
   );
+  const { data: currentCategories } = useAsyncData(
+    fetchCurrentProjectCategories,
+    [],
+  );
   const projectTabs = useMemo(
-    () => [
-      ...projectCategories.map(({ value, label }) => ({
-        label,
-        key: value,
-        mode: "tab",
-      })),
-      ROBOCAST_TAB,
-    ],
-    [projectCategories],
+    () =>
+      tabsWithCurrentProjects(projectCategories, currentCategories).map(
+        ({ value, label }) => ({ label, key: value }),
+      ),
+    [projectCategories, currentCategories],
   );
 
   /* -----------------------------------------------------------------------
    * Handlers
    * --------------------------------------------------------------------- */
-
-  const openProjectsDropdown = useCallback(() => {
-    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
-    setIsProjectsOpen(true);
-  }, []);
-
-  const closeProjectsDropdown = useCallback(() => {
-    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
-    hoverTimeoutRef.current = setTimeout(() => setIsProjectsOpen(false), 150);
-  }, []);
 
   const closeAllMenus = useCallback(() => {
     setIsMobileOpen(false);
@@ -116,14 +114,6 @@ export default function Navbar() {
 
   const handleSelectProjects = useCallback(
     (tab) => {
-      // Robocast → separate route
-      if (tab?.mode === "route" && tab.href) {
-        navigate(tab.href);
-        closeAllMenus();
-        return;
-      }
-
-      // Default → projects tabs
       const key = tab?.key || projectTabs[0]?.key;
       navigate(key ? `/projects?type=${key}` : "/projects");
       closeAllMenus();
@@ -188,6 +178,27 @@ export default function Navbar() {
     };
   }, [isMobileOpen, closeAllMenus]);
 
+  // Desktop projects menu: close on any click outside the Projects item.
+  useEffect(() => {
+    if (!isProjectsOpen) return;
+    function handleClickOutside(e) {
+      if (
+        projectsItemRef.current &&
+        !projectsItemRef.current.contains(e.target)
+      ) {
+        setIsProjectsOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("touchstart", handleClickOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+    };
+  }, [isProjectsOpen]);
+
   useEffect(() => {
     if (!isMobileOpen || !mobileMenuRef.current) return;
 
@@ -226,6 +237,15 @@ export default function Navbar() {
 
   const desktopItemBase =
     "relative group inline-flex items-center justify-center whitespace-nowrap px-4 py-3 text-[14px] tracking-[0.8px] font-medium text-white/90 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 hover:text-white md:px-2.5 md:py-2.5 md:text-[12px] md:tracking-[0.4px] lg:px-4 lg:py-3 lg:text-[14px] lg:tracking-[0.8px]";
+
+  // Projects label: same as desktopItemBase, minus right padding so the
+  // separate arrow button sits right next to it.
+  const desktopLinkWithArrow =
+    "relative group inline-flex items-center justify-center whitespace-nowrap pl-4 pr-1 py-3 text-[14px] tracking-[0.8px] font-medium text-white/90 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 hover:text-white md:pl-2.5 md:py-2.5 md:text-[12px] md:tracking-[0.4px] lg:pl-4 lg:py-3 lg:text-[14px] lg:tracking-[0.8px]";
+
+  // Mobile Projects row: link + arrow button inside one mobileItemBase-styled box.
+  const mobileSplitItem =
+    "flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-elevated-2/95 pl-4 pr-1.5 text-[14px] tracking-[0.8px] text-white/95 shadow-[0_8px_24px_rgba(0,0,0,0.25)] transition-all duration-200 hover:border-white/15 hover:bg-white/10";
 
   const mobileItemBase =
     "block w-full rounded-xl border border-white/10 bg-elevated-2/95 px-4 py-3.5 text-[14px] tracking-[0.8px] text-white/95 shadow-[0_8px_24px_rgba(0,0,0,0.25)] transition-all duration-200 hover:border-white/15 hover:bg-white/10 active:scale-[0.995] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/70";
@@ -270,58 +290,50 @@ export default function Navbar() {
           <ul className="ml-auto hidden items-center gap-4 md:flex md:gap-3 lg:gap-4">
             {NAV_LINKS.map((link) => {
               if (link.dropdown) {
-                const isActive =
-                  pathname.startsWith("/projects") ||
-                  pathname.startsWith("/robocast");
+                const isActive = pathname.startsWith("/projects");
 
+                // The label goes to /projects (first category tab); only the
+                // arrow opens the category menu.
                 return (
                   <li
                     key={link.label}
-                    className="relative"
-                    onMouseEnter={openProjectsDropdown}
-                    onMouseLeave={closeProjectsDropdown}
+                    ref={projectsItemRef}
+                    className="relative flex items-center"
                   >
-                    <button
-                      type="button"
-                      onClick={() => setIsProjectsOpen((prev) => !prev)}
-                      aria-haspopup="true"
-                      aria-expanded={isProjectsOpen}
-                      className={`${desktopItemBase} rounded-md ${
+                    <Link
+                      to={link.href}
+                      onClick={closeAllMenus}
+                      className={`${desktopLinkWithArrow} rounded-md ${
                         isActive ? "text-accent" : ""
                       }`}
                     >
                       {link.label.toUpperCase()}
-                      <svg
-                        className={`ml-2 h-3 w-3 transition-transform ${
-                          isProjectsOpen ? "rotate-180" : ""
-                        }`}
-                        viewBox="0 0 12 8"
-                        fill="none"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <path
-                          d="M1.5 1.5L6 6L10.5 1.5"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
                       <span
                         aria-hidden
-                        className={`pointer-events-none absolute -bottom-0.5 left-3 right-3 h-0.5 origin-left rounded-full bg-accent transition-transform duration-300 ease-out ${
+                        className={`pointer-events-none absolute -bottom-0.5 left-3 right-0 h-0.5 origin-left rounded-full bg-accent transition-transform duration-300 ease-out ${
                           isActive
                             ? "scale-x-100"
                             : "scale-x-0 group-hover:scale-x-100"
                         }`}
                       />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setIsProjectsOpen((prev) => !prev)}
+                      aria-label="Show project categories"
+                      aria-haspopup="menu"
+                      aria-expanded={isProjectsOpen}
+                      aria-controls="projects-menu"
+                      className={`inline-flex cursor-pointer items-center justify-center rounded-md p-1 text-white/90 transition-colors hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                        isActive ? "text-accent" : ""
+                      }`}
+                    >
+                      <ChevronIcon open={isProjectsOpen} />
                     </button>
 
                     <ProjectDropdown
                       open={isProjectsOpen}
                       tabs={projectTabs}
-                      onEnter={openProjectsDropdown}
-                      onLeave={closeProjectsDropdown}
                       onItemClick={() => setIsProjectsOpen(false)}
                       onSelect={handleSelectProjects}
                     />
@@ -445,32 +457,29 @@ export default function Navbar() {
             if (link.dropdown) {
               return (
                 <li key={link.label}>
-                  <button
-                    type="button"
-                    onClick={() => setIsProjectsMobileOpen((prev) => !prev)}
-                    className={`${mobileItemBase} flex items-center justify-between`}
-                    aria-expanded={isProjectsMobileOpen}
+                  <div
+                    className={mobileSplitItem}
                   >
-                    <span className="text-[14px] font-medium tracking-[0.8px]">
-                      {link.label.toUpperCase()}
-                    </span>
-                    <svg
-                      className={`ml-2 h-4 w-4 transition-transform ${
-                        isProjectsMobileOpen ? "rotate-180" : ""
-                      }`}
-                      viewBox="0 0 12 8"
-                      fill="none"
-                      xmlns="http://www.w3.org/2000/svg"
+                    <Link
+                      to={link.href}
+                      onClick={closeAllMenus}
+                      className="flex-1 py-3.5 text-[14px] font-medium tracking-[0.8px] focus:outline-none focus-visible:underline"
                     >
-                      <path
-                        d="M1.5 1.5L6 6L10.5 1.5"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
+                      {link.label.toUpperCase()}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setIsProjectsMobileOpen((prev) => !prev)}
+                      aria-label="Show project categories"
+                      aria-expanded={isProjectsMobileOpen}
+                      className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+                    >
+                      <ChevronIcon
+                        open={isProjectsMobileOpen}
+                        className="h-4 w-4"
                       />
-                    </svg>
-                  </button>
+                    </button>
+                  </div>
 
                   <div
                     className={`overflow-hidden transition-all duration-300 ease-in-out ${

@@ -94,15 +94,15 @@ const ENUM_FALLBACKS = {
  * Enums the site deliberately renders only a subset of.
  * `membership_type` also contains values (e.g. Seniors, Alumni) that exist in
  * the DB but are not shown in the About page team grid. The allowlist order is
- * also the tab order (Board first, Founders last). Anything not listed here
- * shows every value the enum has.
+ * also the tab order (Board first). Founders are deliberately left out: they
+ * appear in the About page history timeline (fetchFounders), not the team grid.
+ * Anything not listed here shows every value the enum has.
  */
 const ENUM_ALLOWLIST = {
   [ENUM_TYPES.MEMBERSHIP_TYPE]: [
     "Board",
     "Department Heads",
     "Project Leads",
-    "Founders",
   ],
 };
 

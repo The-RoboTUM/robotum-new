@@ -11,8 +11,10 @@ import PageLoader from "@components/sections/common-sections/PageLoader";
 import { usePageTitle } from "@hooks/usePageTitle";
 import {
   filterProjects,
+  isCurrentProject,
   resolveActiveTab,
   splitByStatus,
+  tabsWithCurrentProjects,
 } from "@utils/projectFilters";
 
 // Top tabs come from the Supabase `project_category` enum - see
@@ -44,9 +46,20 @@ export default function Projects() {
     errorMessage: "Failed to load projects. Please try again later.",
   });
 
-  // top tabs, driven by the project_category enum
-  const { options: tabs, loading: tabsLoading } = useEnumOptions(
+  // top tabs, driven by the project_category enum - minus categories without
+  // any current project (paused/completed ones live in the About history).
+  const { options: categoryOptions, loading: tabsLoading } = useEnumOptions(
     ENUM_TYPES.PROJECT_CATEGORY,
+  );
+  const tabs = useMemo(
+    () =>
+      tabsWithCurrentProjects(
+        categoryOptions,
+        errorMsg
+          ? null
+          : projects.filter(isCurrentProject).map((p) => p.category),
+      ),
+    [categoryOptions, projects, errorMsg],
   );
 
   // The URL is the single source of truth for tab/search/tag, so the Navbar
@@ -75,9 +88,11 @@ export default function Projects() {
 
   usePageTitle("Projects | roboTUM");
 
-  const { current: currentProjects, past: pastProjects } = useMemo(
+  // Paused/completed projects live on the About page history timeline.
+  const currentProjects = useMemo(
     () =>
-      splitByStatus(filterProjects(projects, { category: active, query, tag })),
+      splitByStatus(filterProjects(projects, { category: active, query, tag }))
+        .current,
     [active, query, tag, projects],
   );
 
@@ -103,8 +118,15 @@ export default function Projects() {
           <header className="mb-8">
             <h1 className="heading heading-h1">Projects</h1>
             <p className="text-text1 text-white/80 mt-3">
-              Explore our initiatives across engineering, operations, and
-              entrepreneurship.
+              Explore our current initiatives across engineering, operations,
+              and entrepreneurship. Past projects live in{" "}
+              <Link
+                to="/about#history"
+                className="text-accent underline decoration-accent/40 underline-offset-4 transition-colors hover:decoration-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm"
+              >
+                our history
+              </Link>
+              .
             </p>
             {errorMsg && (
               <p className="text-sm text-red-400 mt-3">{errorMsg}</p>
@@ -189,23 +211,6 @@ export default function Projects() {
               </p>
             )}
           </div>
-
-          {/* History: paused / completed projects */}
-          {pastProjects.length > 0 && (
-            <section className="mt-16" aria-labelledby="project-history">
-              <h2 id="project-history" className="heading heading-h2">
-                Project history
-              </h2>
-              <p className="text-text2 text-white/70 mt-2 mb-6">
-                Paused and completed projects from this area.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-                {pastProjects.map((p) => (
-                  <ProjectCard key={p.slug} project={p} showStatus />
-                ))}
-              </div>
-            </section>
-          )}
 
           {/* CTA */}
           <div className="mt-10 text-center">

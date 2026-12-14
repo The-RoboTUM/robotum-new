@@ -3,6 +3,7 @@ import {
   filterProjects,
   resolveActiveTab,
   splitByStatus,
+  tabsWithCurrentProjects,
 } from "./projectFilters";
 
 const TABS = [{ value: "technical" }, { value: "operations" }];
@@ -52,5 +53,18 @@ describe("splitByStatus", () => {
     const { current, past } = splitByStatus(PROJECTS.filter((p) => p.category === "technical"));
     expect(current.map((p) => p.name)).toEqual(["Hestia", "ATLAS"]);
     expect(past.map((p) => p.name)).toEqual(["Reply Puma Collab", "Workshop Wednesdays"]);
+  });
+});
+
+describe("tabsWithCurrentProjects", () => {
+  const tabs = [{ value: "technical" }, { value: "operations" }, { value: "innovation" }];
+  it("keeps only categories that have a current project", () => {
+    expect(tabsWithCurrentProjects(tabs, ["operations", "technical"])).toEqual([
+      { value: "technical" },
+      { value: "operations" },
+    ]);
+  });
+  it("keeps every tab while categories are unknown", () => {
+    expect(tabsWithCurrentProjects(tabs, null)).toBe(tabs);
   });
 });

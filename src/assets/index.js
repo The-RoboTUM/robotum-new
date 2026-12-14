@@ -26,6 +26,7 @@ export { default as eventImg } from "./images/homepage/event-image.png";
 
 //About us page images
 export { default as aboutUsHeroImg } from "./images/about-us-page/hero-image.png";
+export { default as esraLogo } from "./images/about-us-page/history/esra-logo.png";
 
 // Events page images
 export { default as eventHeroImg } from "./images/events-page/hero-image.png";

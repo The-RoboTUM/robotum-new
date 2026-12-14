@@ -28,12 +28,36 @@ export function filterProjects(projects, { category, query = "", tag = "" }) {
   });
 }
 
-/** Active (or status-less) projects are current; paused/completed are history. */
+// project_status values the code reasons about (full list: the DB enum).
+export const PROJECT_STATUS_ACTIVE = "active";
+export const PROJECT_STATUS_PAUSED = "paused";
+export const PROJECT_STATUS_COMPLETED = "completed";
+
+/** Is this project current (active or status-less), i.e. listed on /projects? */
+export function isCurrentProject(project) {
+  return !project.status || project.status === PROJECT_STATUS_ACTIVE;
+}
+
+/**
+ * Category tabs that have at least one current project. `categories` is the
+ * list of category values with current projects; null (unknown yet / failed
+ * to load) keeps every tab, so the UI never ends up without tabs.
+ */
+export function tabsWithCurrentProjects(tabs, categories) {
+  if (!categories) return tabs;
+  const present = new Set(categories);
+  return tabs.filter((t) => present.has(t.value ?? t.key));
+}
+
+/**
+ * Active (or status-less) projects are current and listed on /projects;
+ * paused/completed ones live on the About page history timeline.
+ */
 export function splitByStatus(projects) {
   const current = [];
   const past = [];
   for (const p of projects) {
-    (!p.status || p.status === "active" ? current : past).push(p);
+    (isCurrentProject(p) ? current : past).push(p);
   }
   return { current, past };
 }

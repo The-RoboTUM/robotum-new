@@ -1,7 +1,7 @@
 // src/components/admin/members/TeamsTab.jsx
 // Per-team overview (active vs inactive) + editor for a member's project
 // assignments (member_projects: project, role, department).
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { logger } from "@utils/logger";
 import Button from "@components/ui/Button";
 import AdminListHeader from "@components/admin/AdminListHeader";
@@ -78,36 +78,56 @@ function buildTeams(members, projects) {
   return teams;
 }
 
-function TeamMemberGroup({ title, entries, tone, onSelect, selectedId }) {
+/**
+ * One team's people as a grid of names (up to 4 columns), active first,
+ * each with its status next to the name.
+ */
+function TeamMemberGrid({ entries, onSelect, selectedId, narrow }) {
+  if (entries.length === 0) {
+    return <p className="mt-3 text-xs text-white/40">Nobody on this team yet.</p>;
+  }
   return (
-    <div className="card-inset p-3">
-      <p className={`mb-2 text-[11px] uppercase tracking-[0.12em] ${tone}`}>
-        {title} · {entries.length}
-      </p>
-      {entries.length === 0 ? (
-        <p className="text-xs text-white/40">Nobody</p>
-      ) : (
-        <ul className="space-y-1">
-          {entries.map(({ member, role }) => (
-            <li key={member.id}>
-              <button
-                type="button"
-                onClick={() => onSelect(member)}
-                aria-pressed={selectedId === member.id}
-                className={`w-full rounded-md px-2 py-1 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                  selectedId === member.id
-                    ? "bg-accent/30 text-white"
-                    : "text-white/80 hover:bg-white/10 hover:text-white"
+    <ul
+      className={`mt-3 grid gap-1 sm:grid-cols-2 ${
+        narrow ? "xl:grid-cols-3" : "lg:grid-cols-3 xl:grid-cols-4"
+      }`}
+    >
+      {entries.map(({ member, role, status }) => {
+        const active = status === MEMBER_STATUS_ACTIVE;
+        return (
+          <li key={member.id} className="min-w-0">
+            <button
+              type="button"
+              onClick={() => onSelect(member)}
+              aria-pressed={selectedId === member.id}
+              className={`flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                selectedId === member.id
+                  ? "bg-accent/30 text-white"
+                  : "text-white/80 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <span
+                aria-hidden
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  active ? "bg-emerald-300" : "bg-white/30"
                 }`}
-              >
+              />
+              <span className="min-w-0 truncate">
                 <span className="font-medium">{member.fullName}</span>
                 {role && <span className="text-white/50"> · {role}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+              </span>
+              <span
+                className={`shrink-0 text-[10px] uppercase tracking-wide ${
+                  active ? "text-emerald-200/80" : "text-white/45"
+                }`}
+              >
+                {active ? "Active" : "Inactive"}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -125,6 +145,8 @@ export default function TeamsTab({ members, projects, departments, onSaved, onEr
   );
   const [selectedId, setSelectedId] = useState("");
   const [form, setForm] = useState(() => emptyForm(departments));
+  // The editor only takes space when asked for (header button / a name).
+  const [editorOpen, setEditorOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const teams = useMemo(() => buildTeams(members, projects), [members, projects]);
@@ -138,6 +160,12 @@ export default function TeamsTab({ members, projects, departments, onSaved, onEr
 
   // Each filter's counts respect the other filter, so the numbers always
   // match what clicking the chip would show.
+  // "No team" sits with the categories: it shows only people without any
+  // project assignment (the project status filter doesn't apply to them).
+  const unassignedCount = unassignedTeam
+    ? unassignedTeam.active.length + unassignedTeam.inactive.length
+    : 0;
+  const showUnassignedOnly = categoryFilter === UNASSIGNED_ID;
   const categoryChips = [
     { value: ALL, label: "All", count: projectTeams.filter((t) => matchesStatus(t)).length },
     ...categoryOptions.map((o) => ({
@@ -145,6 +173,7 @@ export default function TeamsTab({ members, projects, departments, onSaved, onEr
       label: o.label,
       count: projectTeams.filter((t) => matchesStatus(t) && matchesCategory(t, o.value)).length,
     })),
+    { value: UNASSIGNED_ID, label: "No team", count: unassignedCount },
   ];
   const statusChips = [
     { value: ALL, label: "All", count: projectTeams.filter((t) => matchesCategory(t)).length },
@@ -160,10 +189,11 @@ export default function TeamsTab({ members, projects, departments, onSaved, onEr
   );
   // People without a team have no category/status; show them unless a
   // category is picked.
-  const visibleTeams =
-    unassignedTeam && categoryFilter === ALL
-      ? [...filteredProjectTeams, unassignedTeam]
-      : filteredProjectTeams;
+  let visibleTeams = filteredProjectTeams;
+  if (showUnassignedOnly) visibleTeams = unassignedTeam ? [unassignedTeam] : [];
+  else if (unassignedTeam && categoryFilter === ALL) {
+    visibleTeams = [...filteredProjectTeams, unassignedTeam];
+  }
 
   const pickable = useMemo(
     () => members.filter((m) => m.status !== MEMBER_STATUS_DELETED),
@@ -206,8 +236,19 @@ export default function TeamsTab({ members, projects, departments, onSaved, onEr
 
   const handleTeamMemberClick = (team) => (member) => {
     selectMember(member.id, team.id === UNASSIGNED_ID ? "" : team.id);
-    revealEditor(editorRef);
+    setEditorOpen(true);
   };
+
+  const closeEditor = () => {
+    setSelectedId("");
+    setForm(emptyForm(departments));
+    setEditorOpen(false);
+  };
+
+  // The panel only mounts once opened, so reveal it after that render.
+  useEffect(() => {
+    if (editorOpen) revealEditor(editorRef);
+  }, [editorOpen, selectedId]);
 
   const isUpdate = Boolean(
     selected?.projects.some((p) => p.projectId === form.projectId),
@@ -263,9 +304,22 @@ export default function TeamsTab({ members, projects, departments, onSaved, onEr
         <MemberStat label="Teams shown" value={filteredProjectTeams.length} />
       </div>
 
-      <div className="grid items-start gap-8 md:grid-cols-[2fr_minmax(0,1.5fr)]">
-        <div>
-          <AdminListHeader title="Members per team" count={filteredProjectTeams.length} />
+      <div
+        className={`grid items-start gap-8 ${
+          editorOpen ? "md:grid-cols-[2fr_minmax(0,1.5fr)]" : ""
+        }`}
+      >
+        <div className="min-w-0">
+          <AdminListHeader
+            title={showUnassignedOnly ? "People without a team" : "Members per team"}
+            count={showUnassignedOnly ? unassignedCount : filteredProjectTeams.length}
+            buttonLabel="Assign member"
+            buttonVariant="primary"
+            onButtonClick={() => {
+              selectMember("");
+              setEditorOpen(true);
+            }}
+          />
 
           <p className="mb-1.5 text-[11px] uppercase tracking-[0.12em] text-white/40">
             Category
@@ -276,21 +330,27 @@ export default function TeamsTab({ members, projects, departments, onSaved, onEr
             value={categoryFilter}
             onChange={setCategoryFilter}
           />
-          <p className="mb-1.5 text-[11px] uppercase tracking-[0.12em] text-white/40">
-            Project status
-          </p>
-          <MemberFilterChips
-            label="Filter teams by project status"
-            options={statusChips}
-            value={statusFilter}
-            onChange={setStatusFilter}
-          />
+          {!showUnassignedOnly && (
+            <>
+              <p className="mb-1.5 text-[11px] uppercase tracking-[0.12em] text-white/40">
+                Project status
+              </p>
+              <MemberFilterChips
+                label="Filter teams by project status"
+                options={statusChips}
+                value={statusFilter}
+                onChange={setStatusFilter}
+              />
+            </>
+          )}
 
           {visibleTeams.length === 0 ? (
             <p className="text-sm text-white/60">
-              {projects.length === 0
-                ? "No projects yet. Create one under Projects first."
-                : "No teams match these filters."}
+              {showUnassignedOnly
+                ? "Everyone on the roster is on a team."
+                : projects.length === 0
+                  ? "No projects yet. Create one under Projects first."
+                  : "No teams match these filters."}
             </p>
           ) : (
             <ul className="space-y-3">
@@ -313,175 +373,171 @@ export default function TeamsTab({ members, projects, departments, onSaved, onEr
                       </span>
                     )}
                   </p>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <TeamMemberGroup
-                      title="Active"
-                      tone="text-emerald-200/80"
-                      entries={team.active}
-                      selectedId={selectedId}
-                      onSelect={handleTeamMemberClick(team)}
-                    />
-                    <TeamMemberGroup
-                      title="Inactive"
-                      tone="text-white/50"
-                      entries={team.inactive}
-                      selectedId={selectedId}
-                      onSelect={handleTeamMemberClick(team)}
-                    />
-                  </div>
+                  <TeamMemberGrid
+                    entries={[
+                      ...team.active.map((e) => ({ ...e, status: MEMBER_STATUS_ACTIVE })),
+                      ...team.inactive.map((e) => ({ ...e, status: MEMBER_STATUS_INACTIVE })),
+                    ]}
+                    selectedId={selectedId}
+                    onSelect={handleTeamMemberClick(team)}
+                    narrow={editorOpen}
+                  />
                 </li>
               ))}
             </ul>
           )}
         </div>
 
-        <div ref={editorRef} className="scroll-mt-32">
-          <AdminSideCard
-            title="Team assignments"
-            lockWhenReadOnly={false}
-            description="Add a member to a project team, change their role or department, or remove them. Click a name on the left to load it here."
-          >
-            <div className="space-y-4">
-              <MemberSelect
-                id="teams-member"
-                members={pickable}
-                value={selectedId}
-                onChange={(id) => selectMember(id)}
-              />
+        {editorOpen && (
+          <div ref={editorRef} className="scroll-mt-32">
+            <AdminSideCard
+              title="Team assignments"
+              lockWhenReadOnly={false}
+              onClose={closeEditor}
+              description="Add a member to a project team, change their role or department, or remove them. Click a name in the list to load it here."
+            >
+              <div className="space-y-4">
+                <MemberSelect
+                  id="teams-member"
+                  members={pickable}
+                  value={selectedId}
+                  onChange={(id) => selectMember(id)}
+                />
 
-              {selected && (
-                <>
-                  <div className="space-y-2">
-                    <p className="text-xs text-white/70">Current teams</p>
-                    {selected.projects.length === 0 ? (
-                      <p className="text-xs text-white/50">Not on any team yet.</p>
-                    ) : (
-                      <ul className="space-y-2">
-                        {selected.projects.map((assignment) => (
-                          <li
-                            key={assignment.projectId}
-                            className="card-inset flex items-start justify-between gap-2 px-3 py-2"
-                          >
-                            <div className="min-w-0">
-                              <p className="text-sm text-white">{assignment.projectName}</p>
-                              <p className="text-xs text-white/55">
-                                {assignment.role || "No role"}
-                                {assignment.departmentName &&
-                                  ` · ${assignment.departmentName}`}
-                              </p>
-                            </div>
-                            {canWrite && (
-                            <div className="flex shrink-0 gap-1.5">
-                              <Button
-                                size="xs"
-                                variant="secondary"
-                                onClick={() => selectMember(selected.id, assignment.projectId)}
-                              >
-                                Edit
-                              </Button>
-                              <Button
-                                size="xs"
-                                variant="danger"
-                                onClick={() => handleRemove(assignment)}
-                              >
-                                Remove
-                              </Button>
-                            </div>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-
-                  {canWrite && (
-                  <form
-                    className="space-y-4 border-t border-white/10 pt-4"
-                    onSubmit={handleSubmit}
-                  >
-                    <div className="space-y-1">
-                      <label htmlFor="teams-project" className="text-xs text-white/70">
-                        Team / project
-                      </label>
-                      <select
-                        id="teams-project"
-                        required
-                        value={form.projectId}
-                        onChange={(e) => handleProjectChange(e.target.value)}
-                        className="field-input"
-                      >
-                        <option value="">Select a project…</option>
-                        {projects.map((project) => (
-                          <option key={project.id} value={project.id}>
-                            {project.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label htmlFor="teams-role" className="text-xs text-white/70">
-                        Role
-                      </label>
-                      <input
-                        id="teams-role"
-                        type="text"
-                        required
-                        value={form.role}
-                        onChange={(e) =>
-                          setForm((prev) => ({ ...prev, role: e.target.value }))
-                        }
-                        className="field-input"
-                        placeholder="Member, Software Lead, …"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <label htmlFor="teams-department" className="text-xs text-white/70">
-                        Department
-                      </label>
-                      <select
-                        id="teams-department"
-                        required
-                        value={form.departmentSlug}
-                        onChange={(e) =>
-                          setForm((prev) => ({ ...prev, departmentSlug: e.target.value }))
-                        }
-                        className="field-input"
-                      >
-                        {departments.length === 0 && (
-                          <option value="">No departments found</option>
-                        )}
-                        {departments.map((dept) => (
-                          <option key={dept.slug} value={dept.slug}>
-                            {dept.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-1">
-                      {form.projectId && (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setForm(emptyForm(departments))}
-                        >
-                          Clear
-                        </Button>
+                {selected && (
+                  <>
+                    <div className="space-y-2">
+                      <p className="text-xs text-white/70">Current teams</p>
+                      {selected.projects.length === 0 ? (
+                        <p className="text-xs text-white/50">Not on any team yet.</p>
+                      ) : (
+                        <ul className="space-y-2">
+                          {selected.projects.map((assignment) => (
+                            <li
+                              key={assignment.projectId}
+                              className="card-inset flex items-start justify-between gap-2 px-3 py-2"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-sm text-white">{assignment.projectName}</p>
+                                <p className="text-xs text-white/55">
+                                  {assignment.role || "No role"}
+                                  {assignment.departmentName &&
+                                    ` · ${assignment.departmentName}`}
+                                </p>
+                              </div>
+                              {canWrite && (
+                              <div className="flex shrink-0 gap-1.5">
+                                <Button
+                                  size="xs"
+                                  variant="secondary"
+                                  onClick={() => selectMember(selected.id, assignment.projectId)}
+                                >
+                                  Edit
+                                </Button>
+                                <Button
+                                  size="xs"
+                                  variant="danger"
+                                  onClick={() => handleRemove(assignment)}
+                                >
+                                  Remove
+                                </Button>
+                              </div>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
                       )}
-                      <Button type="submit" variant="primary" size="sm" disabled={saving}>
-                        {saving ? "Saving…" : isUpdate ? "Update assignment" : "Add to team"}
-                      </Button>
                     </div>
-                  </form>
-                  )}
-                </>
-              )}
-            </div>
-          </AdminSideCard>
-        </div>
+
+                    {canWrite && (
+                    <form
+                      className="space-y-4 border-t border-white/10 pt-4"
+                      onSubmit={handleSubmit}
+                    >
+                      <div className="space-y-1">
+                        <label htmlFor="teams-project" className="text-xs text-white/70">
+                          Team / project
+                        </label>
+                        <select
+                          id="teams-project"
+                          required
+                          value={form.projectId}
+                          onChange={(e) => handleProjectChange(e.target.value)}
+                          className="field-input"
+                        >
+                          <option value="">Select a project…</option>
+                          {projects.map((project) => (
+                            <option key={project.id} value={project.id}>
+                              {project.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label htmlFor="teams-role" className="text-xs text-white/70">
+                          Role
+                        </label>
+                        <input
+                          id="teams-role"
+                          type="text"
+                          required
+                          value={form.role}
+                          onChange={(e) =>
+                            setForm((prev) => ({ ...prev, role: e.target.value }))
+                          }
+                          className="field-input"
+                          placeholder="Member, Software Lead, …"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label htmlFor="teams-department" className="text-xs text-white/70">
+                          Department
+                        </label>
+                        <select
+                          id="teams-department"
+                          required
+                          value={form.departmentSlug}
+                          onChange={(e) =>
+                            setForm((prev) => ({ ...prev, departmentSlug: e.target.value }))
+                          }
+                          className="field-input"
+                        >
+                          {departments.length === 0 && (
+                            <option value="">No departments found</option>
+                          )}
+                          {departments.map((dept) => (
+                            <option key={dept.slug} value={dept.slug}>
+                              {dept.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex justify-end gap-2 pt-1">
+                        {form.projectId && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setForm(emptyForm(departments))}
+                          >
+                            Clear
+                          </Button>
+                        )}
+                        <Button type="submit" variant="primary" size="sm" disabled={saving}>
+                          {saving ? "Saving…" : isUpdate ? "Update assignment" : "Add to team"}
+                        </Button>
+                      </div>
+                    </form>
+                    )}
+                  </>
+                )}
+              </div>
+            </AdminSideCard>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -20,6 +20,40 @@ export const MEMBER_STATUS_INACTIVE = "inactive";
 export const MEMBER_STATUS_DELETED = "deleted";
 
 /**
+ * membership_type shown on the About page history timeline instead of the
+ * team grid (it is left out of ENUM_ALLOWLIST in enumsApi.js on purpose).
+ */
+export const MEMBERSHIP_FOUNDERS = "Founders";
+
+const PUBLIC_MEMBERSHIP_SELECT = `
+  membership_type,
+  title,
+  member:members_personal (
+    id,
+    full_name,
+    avatar_url,
+    linkedin_url,
+    status
+  )
+`;
+
+/** member_memberships rows -> public member tiles (deleted members dropped). */
+function toPublicMembers(rows) {
+  return (rows ?? [])
+    .filter((row) => row.member && row.member.status !== MEMBER_STATUS_DELETED)
+    .map((row) => ({
+      id: row.member.id,
+      name: row.member.full_name,
+      photo: row.member.avatar_url,
+      linkedin: row.member.linkedin_url,
+      category: row.membership_type, // a public.membership_type enum label
+      role: toRoleLabel(row.membership_type),
+      title: row.title, // per-membership title, e.g. "Head of Software"
+      projects: [], // filled by fetchTeamMembers for project leads
+    }));
+}
+
+/**
  * Turn a membership_type label into a per-person role label:
  * "Project Leads" -> "Project Lead". Values that are not plural are left
  * alone, so new enum values get a sensible label without a code change.
@@ -42,19 +76,7 @@ export async function fetchTeamMembers() {
   // 1) Get memberships + linked member info
   const { data: rows, error } = await supabase
     .from("member_memberships")
-    .select(
-      `
-      membership_type,
-      title,
-      member:members_personal (
-        id,
-        full_name,
-        avatar_url,
-        linkedin_url,
-        status
-      )
-    `,
-    )
+    .select(PUBLIC_MEMBERSHIP_SELECT)
     .in("membership_type", categories); // only the categories we display
 
   if (error) {
@@ -67,27 +89,7 @@ export async function fetchTeamMembers() {
   }
 
   // 2) Flatten rows into simple member objects (one per membership_type)
-  const flatMembers = rows
-    .filter(
-      (row) => row.member && row.member.status !== MEMBER_STATUS_DELETED,
-    )
-    .map((row) => {
-      const m = row.member;
-      const membershipType = row.membership_type;
-
-      const roleLabel = toRoleLabel(membershipType);
-
-      return {
-        id: m.id,
-        name: m.full_name,
-        photo: m.avatar_url,
-        linkedin: m.linkedin_url,
-        category: membershipType, // a public.membership_type enum label
-        role: roleLabel,
-        title: row.title, // per-membership title, e.g. "Head of Software"
-        projects: [], // filled below for project leads
-      };
-    });
+  const flatMembers = toPublicMembers(rows);
 
   // 3) For project leads, fetch projects where they are project_lead_id
   const projectLeadIds = Array.from(
@@ -125,6 +127,23 @@ export async function fetchTeamMembers() {
     ...m,
     projects: projectsByLead[m.id] || [],
   }));
+}
+
+/** Founders for the About page history timeline, sorted by name. */
+export async function fetchFounders() {
+  const { data, error } = await supabase
+    .from("member_memberships")
+    .select(PUBLIC_MEMBERSHIP_SELECT)
+    .eq("membership_type", MEMBERSHIP_FOUNDERS);
+
+  if (error) {
+    logger.error("Error fetching founders:", error);
+    throw error;
+  }
+
+  return toPublicMembers(data).sort((a, b) =>
+    (a.name ?? "").localeCompare(b.name ?? ""),
+  );
 }
 
 export async function fetchMemberStories() {
