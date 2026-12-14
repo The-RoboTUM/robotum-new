@@ -32,19 +32,32 @@ describe("buildHistoryTimeline", () => {
     });
   });
 
-  it("dates paused and completed projects at their start, skips active", () => {
+  it("dates non-active projects at their start and marks them completed, skips active", () => {
     const result = build({
       projects: [
         { slug: "p", name: "Paused", status: "paused", created_at: "2024-11-10T00:00:00Z" },
         { slug: "c", name: "Completed", status: "completed", created_at: "2024-11-10T00:00:00Z" },
         { slug: "a", name: "Active", status: "active", created_at: "2024-11-10T00:00:00Z" },
         { slug: "n", name: "No status", status: null, created_at: "2024-11-10T00:00:00Z" },
+        { slug: "x", name: "Archived", status: "archived", created_at: "2024-11-10T00:00:00Z" },
       ],
     });
     expect(titlesByChapter(result)).toEqual({
-      beginnings: ["Paused", "Completed"],
+      beginnings: ["Paused", "Completed", "Archived"],
     });
     expect(result[0].items[1].to).toBe("/projects/c");
+    expect(result[0].items.every((i) => i.completed)).toBe(true);
+  });
+
+  it("uses a configured project date over created_at", () => {
+    const result = build({
+      projects: [
+        { slug: "g", name: "GenR", status: "completed", created_at: "2024-11-10T00:00:00Z" },
+      ],
+      projectDates: { g: "2026-03" },
+    });
+    expect(titlesByChapter(result)).toEqual({ european: ["GenR"] });
+    expect(result[0].items[0].dateLabel).toBe("Mar 2026");
   });
 
   it("keeps only featured events that already ended, minus ones a milestone claims", () => {

@@ -45,7 +45,7 @@ Path aliases (`vite.config.js` + `jsconfig.json`): `@ @assets @components @pages
 
 **Fundraising number** (Home "Support our mission" section): hardcoded in `src/config/fundraising.js`. To update the amount raised, edit `raisedAmount` and redeploy - not stored in Supabase.
 
-**About page history** ("Our History" timeline): chapters and hand-written milestones live in `src/config/history.js` (edit and redeploy). Founders, paused/completed projects (dated at their start, `created_at`; no status shown), and featured past events are merged in from Supabase by `src/utils/historyTimeline.js`.
+**About page history** ("Our History" timeline): chapters and hand-written milestones live in `src/config/history.js` (edit and redeploy). Founders, non-active projects (dated at `created_at` unless `HISTORY_PROJECT_DATES` overrides it; shown with a green "Completed" badge), and featured past events are merged in from Supabase by `src/utils/historyTimeline.js`.
 
 ## Data & API rules (IMPORTANT)
 - **All** data access goes through `src/data/*Api.js`. **UI never calls Supabase directly** - including auth (`src/data/authApi.js` wraps `supabase.auth.*` + `profiles`).

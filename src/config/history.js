@@ -1,5 +1,5 @@
 // About page "Our History" timeline: chapters + hand-written milestones.
-// Founders, paused/completed projects and featured past events are loaded
+// Founders, non-active projects and featured past events are loaded
 // from Supabase and merged in by buildHistoryTimeline
 // (src/utils/historyTimeline.js). Edit this file and redeploy to change the copy.
 //
@@ -93,3 +93,16 @@ export const HISTORY_MILESTONES = [
     href: "https://isarrobotics.de/en/about",
   },
 ];
+
+/**
+ * Project slug -> timeline date ("YYYY-MM" or "YYYY-MM-DD"), for projects whose
+ * Supabase `created_at` isn't the date that matters (rows were entered later).
+ */
+export const HISTORY_PROJECT_DATES = {
+  // Became ESRA in Mar 2026 (see the "esra" milestone).
+  "generation-robotics": "2026-03",
+  // Completed May 2026.
+  "reply-puma-collab": "2026-05",
+  // Completed Aug 2026.
+  academy: "2026-08",
+};

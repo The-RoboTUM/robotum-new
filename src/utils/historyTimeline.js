@@ -1,10 +1,7 @@
 // Pure builder behind the About page "Our History" timeline (kept here so
 // it's testable). Content config: src/config/history.js.
 import { formatEventDateRange } from "@utils/date-range";
-import {
-  PROJECT_STATUS_COMPLETED,
-  PROJECT_STATUS_PAUSED,
-} from "@utils/projectFilters";
+import { isCurrentProject } from "@utils/projectFilters";
 
 const MONTH_FMT = { month: "short", year: "numeric" };
 
@@ -41,16 +38,14 @@ function milestoneItems(milestones) {
     .filter(Boolean);
 }
 
-function projectItems(projects) {
+function projectItems(projects, projectDates) {
   return (projects ?? [])
     .map((p) => {
-      // Only past projects; active/status-less ones are still on /projects.
-      if (
-        ![PROJECT_STATUS_PAUSED, PROJECT_STATUS_COMPLETED].includes(p.status)
-      ) {
-        return null;
-      }
-      const date = parseHistoryDate(p.created_at); // start date
+      // Only past projects (any status but active); active/status-less
+      // ones are still on /projects.
+      if (isCurrentProject(p)) return null;
+      // Config override first, else the start date (created_at).
+      const date = parseHistoryDate(projectDates[p.slug] ?? p.created_at);
       if (!date) return null;
       return {
         kind: "project",
@@ -61,6 +56,7 @@ function projectItems(projects) {
         summary: p.summary,
         image: p.cover_url,
         to: p.slug ? `/projects/${p.slug}` : undefined,
+        completed: true,
       };
     })
     .filter(Boolean);
@@ -89,8 +85,9 @@ function eventItems(events, claimedSlugs, now) {
 
 /**
  * Merge config milestones with DB projects/events into chapters.
- * - paused/completed projects: dated at their start (created_at);
- *   active/status-less projects are skipped.
+ * - non-active projects (paused, completed, ...): dated at their start
+ *   (created_at, or `projectDates[slug]` if set), marked `completed`;
+ *   active/status-less ones are skipped.
  * - events: featured and already ended; skipped if a milestone claims the slug.
  * - each item goes to the last chapter starting on/before its date (earlier
  *   items go to the first chapter). Oldest first; empty chapters are dropped.
@@ -100,6 +97,7 @@ export function buildHistoryTimeline({
   milestones = [],
   projects = [],
   events = [],
+  projectDates = {},
   now = new Date(),
 }) {
   const claimedSlugs = new Set(
@@ -107,7 +105,7 @@ export function buildHistoryTimeline({
   );
   const items = [
     ...milestoneItems(milestones),
-    ...projectItems(projects),
+    ...projectItems(projects, projectDates),
     ...eventItems(events, claimedSlugs, now),
   ].sort((a, b) => a.date - b.date);
 

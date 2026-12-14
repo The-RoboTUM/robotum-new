@@ -1,6 +1,6 @@
 // About page "Our History": a chaptered vertical timeline.
 // - Milestones + chapters: src/config/history.js (edit + redeploy)
-// - Founders (Founders membership), paused/completed projects, featured past
+// - Founders (Founders membership), non-active projects, featured past
 //   events come from Supabase.
 // Merge/date rules live in src/utils/historyTimeline.js.
 import { useEffect, useMemo } from "react";
@@ -10,7 +10,11 @@ import Button from "@components/ui/Button";
 import ImageFrame from "@components/ui/ImageFrame";
 import { fetchEvents, fetchFounders, fetchProjects } from "@data";
 import { useAsyncData } from "@hooks/useAsyncData";
-import { HISTORY_CHAPTERS, HISTORY_MILESTONES } from "@config/history";
+import {
+  HISTORY_CHAPTERS,
+  HISTORY_MILESTONES,
+  HISTORY_PROJECT_DATES,
+} from "@config/history";
 import { buildHistoryTimeline } from "@utils/historyTimeline";
 
 // Same dot colours as the WhatIsRobotum pillars.
@@ -92,6 +96,23 @@ function CardBody({ item, founders, external }) {
               {item.dateLabel}
             </time>
             <span className="chip">{kind.label}</span>
+            {item.completed && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                <svg
+                  aria-hidden
+                  viewBox="0 0 16 16"
+                  className="h-3 w-3"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M3 8.5l3.2 3L13 4.5" />
+                </svg>
+                Completed
+              </span>
+            )}
           </div>
           <h4 className="flex items-center gap-3 text-base font-semibold leading-snug text-white">
             {item.logo && (
@@ -184,6 +205,7 @@ export default function HistorySection() {
         milestones: HISTORY_MILESTONES,
         projects: projects.data ?? [],
         events: events.data ?? [],
+        projectDates: HISTORY_PROJECT_DATES,
       }),
     [projects.data, events.data],
   );
