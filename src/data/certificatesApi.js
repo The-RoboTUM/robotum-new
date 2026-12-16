@@ -352,3 +352,17 @@ export async function uploadMySignature(memberId, file, previousPath) {
     if (removeError) logger.warn("Could not remove old signature:", removeError);
   }
 }
+
+/**
+ * Board: delete the own signature (row and image), e.g. to draw or upload a
+ * new one from scratch. Certificates already signed keep their PDF.
+ */
+export async function deleteMySignature(memberId, path) {
+  const { error } = await supabase.from("board_signatures").delete().eq("member_id", memberId);
+  if (error) throw stepError("Deleting the signature", error);
+
+  if (path) {
+    const { error: removeError } = await supabase.storage.from(SIGNATURES_BUCKET).remove([path]);
+    if (removeError) logger.warn("Could not remove signature image:", removeError);
+  }
+}

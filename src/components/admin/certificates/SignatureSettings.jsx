@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import AdminTabs, { AdminTabPanel } from "@components/admin/AdminTabs";
 import Button from "@components/ui/Button";
-import { uploadMySignature } from "@data";
+import { deleteMySignature, uploadMySignature } from "@data";
 import { prepareSignatureImage, signatureStrokesToFile } from "@utils/signatureImage";
 import SignaturePad from "./SignaturePad";
 import { errorText, formatShortDate } from "./certificateUi";
@@ -23,6 +23,7 @@ export default function SignatureSettings({ memberId, signature, signatureUrl, o
   const [padKey, setPadKey] = useState(0);
   const [file, setFile] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [fileError, setFileError] = useState("");
   const [preparing, setPreparing] = useState(false);
   const [previewUrl, setPreviewUrl] = useState("");
@@ -111,6 +112,25 @@ export default function SignatureSettings({ memberId, signature, signatureUrl, o
     }
   };
 
+  const handleDelete = async () => {
+    if (
+      !window.confirm(
+        "Delete your saved signature? You can draw or upload a new one right after. Certificates you already signed are not affected.",
+      )
+    ) {
+      return;
+    }
+    setDeleting(true);
+    try {
+      await deleteMySignature(memberId, signature?.path);
+      onSaved("Signature deleted. Add a new one before signing certificates.");
+    } catch (err) {
+      onError(errorText(err, "Could not delete the signature."));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="grid gap-6 md:grid-cols-2 items-start">
       <div className="card-surface p-6 sm:p-8">
@@ -127,6 +147,19 @@ export default function SignatureSettings({ memberId, signature, signatureUrl, o
         </div>
         {signature?.updatedAt && (
           <p className="mt-2 text-xs text-white/50">Updated {formatShortDate(signature.updatedAt)}</p>
+        )}
+        {signature && (
+          <Button
+            type="button"
+            size="sm"
+            variant="danger"
+            className="mt-4"
+            onClick={handleDelete}
+            loading={deleting}
+            disabled={deleting || saving}
+          >
+            Delete signature
+          </Button>
         )}
       </div>
 
