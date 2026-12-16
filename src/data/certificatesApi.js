@@ -34,6 +34,7 @@ const REQUEST_SELECT = `
   status,
   created_at,
   withdrawn_at,
+  signed_by,
   signer_name,
   signed_on,
   pdf_path,
@@ -59,6 +60,9 @@ function normalizeRequest(row) {
     status: row.status,
     createdAt: row.created_at,
     withdrawnAt: row.withdrawn_at,
+    signedBy: row.signed_by,
+    // Issued directly by a Board member (0016) instead of requested.
+    issued: Boolean(row.signed_by && row.signed_by === row.requested_by),
     signerName: row.signer_name ?? "",
     signedOn: row.signed_on,
     pdfPath: row.pdf_path,
@@ -176,10 +180,14 @@ function stepError(step, error) {
   return wrapped;
 }
 
+// A UUID v4 (also used as a row id, so it must be a real UUID).
 function uniqueId() {
-  return typeof crypto !== "undefined" && crypto.randomUUID
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
 /**
@@ -212,6 +220,71 @@ export async function signCertificateRequest({ requestId, pdfBytes, signedOn }) 
     }
     throw error;
   }
+}
+
+/**
+ * Board: everyone a certificate can be issued for (not deleted, not self),
+ * with their current projects for the form's preselection.
+ * @returns {Promise<{ id: string, fullName: string, status: string, projects: string[] }[]>}
+ */
+export async function fetchCertificateIssueMembers() {
+  const { data, error } = await supabase.rpc("certificate_issue_members");
+  if (error) throw error;
+  return (data ?? [])
+    .filter((m) => m?.id)
+    .map((m) => ({
+      id: m.id,
+      fullName: m.full_name ?? "",
+      status: m.status ?? "",
+      projects: Array.isArray(m.projects) ? m.projects : [],
+    }));
+}
+
+/**
+ * Board: issue a certificate directly (migration 0016). The signed PDF is
+ * uploaded first, then issue_certificate() inserts the row as signed. If that
+ * fails the upload is removed again, so nothing is left behind.
+ * @returns {Promise<string>} the new certificate's id
+ */
+export async function issueCertificate({
+  memberId,
+  fullName,
+  projects,
+  startMonth, // "YYYY-MM"
+  hoursPerWeek,
+  signedOn, // "YYYY-MM-DD", the date printed on the PDF
+  pdfBytes,
+}) {
+  const id = uniqueId();
+  const path = `${id}/${uniqueId()}.pdf`;
+  const { error: uploadError } = await supabase.storage
+    .from(CERTIFICATES_BUCKET)
+    .upload(path, new Blob([pdfBytes], { type: "application/pdf" }), {
+      contentType: "application/pdf",
+      upsert: false,
+    });
+  if (uploadError) throw stepError("Uploading the certificate", uploadError);
+
+  const { error } = await supabase.rpc("issue_certificate", {
+    p_id: id,
+    p_member_id: memberId,
+    p_full_name: (fullName ?? "").trim(),
+    p_projects: projects,
+    p_start_month: `${startMonth}-01`,
+    p_hours_per_week: Number(hoursPerWeek),
+    p_pdf_path: path,
+    p_signed_on: signedOn,
+  });
+  if (error) {
+    const { error: cleanupError } = await supabase.storage
+      .from(CERTIFICATES_BUCKET)
+      .remove([path]);
+    if (cleanupError) {
+      logger.warn("Could not remove unused certificate PDF:", cleanupError);
+    }
+    throw error;
+  }
+  return id;
 }
 
 /** The signed PDF as a Blob. */

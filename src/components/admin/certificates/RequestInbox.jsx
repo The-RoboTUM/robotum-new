@@ -70,13 +70,16 @@ export default function RequestInbox({ requests, loading, memberId, onChanged, o
                     {formatHours(r.hoursPerWeek)} h/week
                   </p>
                   <p className="text-xs text-white/50">
-                    Requested {formatShortDate(r.createdAt)}
-                    {r.requestedBy !== memberId && r.requestedByName
+                    {r.issued
+                      ? `Issued ${formatShortDate(r.signedOn)} by ${r.signerName}`
+                      : `Requested ${formatShortDate(r.createdAt)}`}
+                    {!r.issued && (r.requestedBy !== memberId && r.requestedByName
                       ? ` by ${r.requestedByName}`
                       : r.memberId !== memberId
                         ? " by you"
-                        : ""}
+                        : "")}
                     {r.status === CERTIFICATE_STATUS.SIGNED &&
+                      !r.issued &&
                       ` · signed ${formatShortDate(r.signedOn)} by ${r.signerName}`}
                     {r.status === CERTIFICATE_STATUS.DECLINED &&
                       ` · declined ${formatShortDate(r.declinedAt)}`}

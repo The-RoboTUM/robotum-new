@@ -84,3 +84,81 @@ export async function prepareSignatureImage(file) {
   const ext = type === "image/png" ? "png" : "jpg";
   return new File([blob], `signature.${ext}`, { type });
 }
+
+// ── Drawn signatures (mouse / trackpad / pen / finger) ─────────────────
+// A stroke is a list of points { x, y, p } in the pad's logical coordinates
+// (SIGNATURE_PAD.width × SIGNATURE_PAD.height, independent of screen size);
+// p = pen pressure 0..1 (0.5 for mouse and touch).
+
+export const SIGNATURE_PAD = { width: 600, height: 200 };
+export const SIGNATURE_INK = "#111111"; // same ink as the certificate text
+const BASE_LINE_WIDTH = 2.6;
+const EXPORT_SCALE = 2; // export at 2× the logical size for a crisp print
+const EXPORT_PADDING = 8;
+
+const lineWidth = (p) => BASE_LINE_WIDTH * (0.6 + 0.8 * (p ?? 0.5));
+
+/**
+ * Draw strokes with smoothed (quadratic) curves. `scale` maps logical units to
+ * canvas pixels, (dx, dy) shifts them (both in logical units).
+ */
+export function drawSignatureStrokes(ctx, strokes, { scale = 1, dx = 0, dy = 0, color = SIGNATURE_INK } = {}) {
+  ctx.save();
+  ctx.scale(scale, scale);
+  ctx.translate(dx, dy);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const points of strokes) {
+    if (points.length === 0) continue;
+    if (points.length === 1) {
+      // A tap = a dot.
+      const [pt] = points;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, lineWidth(pt.p) / 2, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+    // Each segment runs from the midpoint before a point to the midpoint
+    // after it, curving through the point: smooth, and the width can follow
+    // the pressure.
+    let from = points[0];
+    for (let i = 1; i < points.length; i += 1) {
+      const pt = points[i];
+      const next = points[i + 1];
+      const to = next ? { x: (pt.x + next.x) / 2, y: (pt.y + next.y) / 2 } : pt;
+      ctx.beginPath();
+      ctx.lineWidth = lineWidth(pt.p);
+      ctx.moveTo(from.x, from.y);
+      ctx.quadraticCurveTo(pt.x, pt.y, to.x, to.y);
+      ctx.stroke();
+      from = to;
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Drawn strokes -> transparent PNG File, cropped to the ink.
+ * @returns {Promise<File>}
+ */
+export async function signatureStrokesToFile(strokes) {
+  const points = strokes.flat();
+  if (points.length === 0) throw new Error("Please draw your signature first.");
+
+  const pad = EXPORT_PADDING + BASE_LINE_WIDTH;
+  const minX = Math.min(...points.map((pt) => pt.x)) - pad;
+  const minY = Math.min(...points.map((pt) => pt.y)) - pad;
+  const maxX = Math.max(...points.map((pt) => pt.x)) + pad;
+  const maxY = Math.max(...points.map((pt) => pt.y)) + pad;
+  const scale = Math.min(EXPORT_SCALE, MAX_WIDTH / (maxX - minX), MAX_HEIGHT / (maxY - minY));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.ceil((maxX - minX) * scale));
+  canvas.height = Math.max(1, Math.ceil((maxY - minY) * scale));
+  drawSignatureStrokes(canvas.getContext("2d"), strokes, { scale, dx: -minX, dy: -minY });
+
+  const blob = await canvasToBlob(canvas, "image/png");
+  return new File([blob], "signature.png", { type: "image/png" });
+}

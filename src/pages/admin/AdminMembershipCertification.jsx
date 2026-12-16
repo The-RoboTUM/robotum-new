@@ -1,6 +1,7 @@
 // src/pages/admin/AdminMembershipCertification.jsx
 // Membership certificates (migrations 0014 + 0015).
-// - Board members (membership_type Board): sign or decline requests.
+// - Board members (membership_type Board): sign or decline requests, or issue
+//   and sign a certificate for any member directly (migration 0016).
 // - Everyone else: request a certificate (project leads also for members of
 //   their projects) and follow it in "My requests" until it can be downloaded.
 import { useState } from "react";
@@ -67,7 +68,7 @@ export default function AdminMembershipCertification() {
       title="Membership Certification"
       description={
         isBoard
-          ? "Sign or decline certificate requests. Signed certificates are sent back to the requester as a PDF."
+          ? "Sign or decline certificate requests, or issue and sign a certificate for a member directly. Signed certificates are sent as a PDF."
           : "Request a certificate confirming your membership and contribution. A board member signs it, then you can download it here."
       }
     >
@@ -81,7 +82,7 @@ export default function AdminMembershipCertification() {
           your member profile.
         </div>
       ) : isBoard ? (
-        <BoardQueue member={data.member} />
+        <BoardQueue member={data.member} allProjects={data.allProjects} />
       ) : (
         <RequesterView
           member={data.member}

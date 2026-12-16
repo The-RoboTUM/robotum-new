@@ -1,5 +1,5 @@
-// Board view: sign or decline pending certificate requests, see signed ones,
-// and manage the signature image. Active tab lives in ?tab=.
+// Board view: sign or decline pending certificate requests, issue certificates
+// directly, see signed ones, and manage the signature. Active tab lives in ?tab=.
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AdminBanner from "@components/admin/AdminBanner";
@@ -10,6 +10,7 @@ import {
   CERTIFICATE_STATUS,
   declineCertificateRequest,
   downloadCertificatePdf,
+  fetchCertificateIssueMembers,
   fetchCertificateRequestsByStatus,
   fetchMySignature,
   signCertificateRequest,
@@ -22,10 +23,11 @@ import {
   todayIsoDate,
 } from "@utils/certificateText";
 import CertificatePreview from "./CertificatePreview";
+import IssueForm from "./IssueForm";
 import SignatureSettings from "./SignatureSettings";
 import { StatusBadge, errorText, formatShortDate } from "./certificateUi";
 
-const TAB_IDS = ["pending", "signed", "signature"];
+const TAB_IDS = ["pending", "issue", "signed", "signature"];
 const ID_PREFIX = "certificates";
 
 function useObjectUrl(blob) {
@@ -60,8 +62,12 @@ function RequestSummary({ request, myId }) {
         {formatHours(request.hoursPerWeek)} h/week
       </p>
       <p className="text-xs text-white/50">
-        Requested {formatShortDate(request.createdAt)}
-        {request.requestedBy !== request.memberId && request.requestedByName
+        {request.issued
+          ? `Issued ${formatShortDate(request.signedOn)} by ${request.signerName} (no request)`
+          : `Requested ${formatShortDate(request.createdAt)}`}
+        {!request.issued &&
+          request.requestedBy !== request.memberId &&
+          request.requestedByName
           ? ` by ${request.requestedByName} (project lead)`
           : ""}
         {request.status === CERTIFICATE_STATUS.PENDING &&
@@ -69,6 +75,7 @@ function RequestSummary({ request, myId }) {
           !forMe &&
           ` · sent to ${request.notifyBoardMemberName}`}
         {request.status === CERTIFICATE_STATUS.SIGNED &&
+          !request.issued &&
           ` · signed ${formatShortDate(request.signedOn)} by ${request.signerName}`}
       </p>
       {request.requestReason && (
@@ -204,7 +211,7 @@ function PendingRequest({ request, myId, signerName, signature, signatureUrl, on
   );
 }
 
-export default function BoardQueue({ member }) {
+export default function BoardQueue({ member, allProjects }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = TAB_IDS.includes(searchParams.get("tab")) ? searchParams.get("tab") : TAB_IDS[0];
   const [successMsg, setSuccessMsg] = useState("");
@@ -221,6 +228,10 @@ export default function BoardQueue({ member }) {
     [],
     { errorMessage: "Failed to load signed certificates.", initialData: [] },
   );
+  const issueMembers = useAsyncData(fetchCertificateIssueMembers, [], {
+    errorMessage: "Failed to load members. Has migration 0016 been applied?",
+    initialData: [],
+  });
   const signatureData = useAsyncData(() => fetchMySignature(member.id), [member.id], {
     errorMessage: "Failed to load your signature.",
   });
@@ -241,6 +252,7 @@ export default function BoardQueue({ member }) {
   const tabs = useMemo(
     () => [
       { id: "pending", label: "To sign", count: pending.data?.length ?? 0 },
+      { id: "issue", label: "Issue certificate" },
       { id: "signed", label: "Signed", count: signed.data?.length ?? 0 },
       { id: "signature", label: "My signature" },
     ],
@@ -285,7 +297,11 @@ export default function BoardQueue({ member }) {
     }
   };
 
-  const loadError = pending.error || signed.error || signatureData.error;
+  const loadError =
+    pending.error ||
+    signed.error ||
+    signatureData.error ||
+    (activeTab === "issue" ? issueMembers.error : "");
 
   return (
     <>
@@ -325,6 +341,23 @@ export default function BoardQueue({ member }) {
               ))}
             </ul>
           ))}
+
+        {activeTab === "issue" && (
+          <IssueForm
+            signer={member}
+            members={issueMembers.data ?? []}
+            membersLoading={issueMembers.loading}
+            allProjects={allProjects}
+            signature={signature}
+            signatureUrl={signatureUrl}
+            onIssued={() => {
+              setActionError("");
+              signed.reload();
+            }}
+            onError={handleError}
+            goToSignature={() => changeTab("signature")}
+          />
+        )}
 
         {activeTab === "signed" &&
           (signed.loading && signed.data.length === 0 ? (
