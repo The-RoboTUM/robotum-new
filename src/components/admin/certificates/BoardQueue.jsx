@@ -277,8 +277,8 @@ export default function BoardQueue({ member, allProjects, boardMembers }) {
       { id: "pending", label: "To sign", count: pending.data?.length ?? 0 },
       { id: "issue", label: "Issue certificate" },
       { id: "signature", label: "My signature" },
-      // Last and without a count: nothing left to do there.
-      { id: "signed", label: "Signed" },
+      // Right end of the bar, without a count: nothing left to do there.
+      { id: "signed", label: "Signed", end: true },
     ],
     [pending.data],
   );
