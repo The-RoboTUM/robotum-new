@@ -5,16 +5,12 @@ import { useMemo, useState } from "react";
 import { CheckCircleIcon } from "@heroicons/react/24/outline";
 import Button from "@components/ui/Button";
 import { createCertificateRequest } from "@data";
-import { formatEnumLabel } from "@utils/formatCategory";
 import { currentMonthValue } from "@utils/certificateText";
 import CertificatePreview from "./CertificatePreview";
-import { errorText } from "./certificateUi";
+import ProjectPicker, { orderProjects } from "./ProjectPicker";
+import { MAX_HOURS, MIN_HOURS, errorText } from "./certificateUi";
 
-const MIN_HOURS = 1;
-const MAX_HOURS = 40;
 const MAX_REASON = 1000;
-const SEARCH_FROM = 8; // show the project search when the list is this long
-const STATUS_ORDER = { active: 0, paused: 1, completed: 2 };
 
 function initialForm(person) {
   return {
@@ -24,27 +20,6 @@ function initialForm(person) {
     hoursPerWeek: "",
     requestReason: "",
   };
-}
-
-/**
- * Every project, the person's current ones first; the rest active before
- * paused before completed, then by name.
- */
-function orderProjects(allProjects, current) {
-  const byName = new Map(allProjects.map((p) => [p.name, p]));
-  // A current project missing from the list (shouldn't happen) is still offered.
-  for (const name of current) {
-    if (!byName.has(name)) byName.set(name, { name, status: "" });
-  }
-  const rank = (p) => STATUS_ORDER[p.status] ?? 3;
-  return [...byName.values()]
-    .map((p) => ({ ...p, current: current.includes(p.name) }))
-    .sort(
-      (a, b) =>
-        Number(b.current) - Number(a.current) ||
-        rank(a) - rank(b) ||
-        a.name.localeCompare(b.name),
-    );
 }
 
 export default function RequestForm({
@@ -60,7 +35,6 @@ export default function RequestForm({
   const person = people.find((p) => p.id === forId) ?? member;
   const [form, setForm] = useState(() => initialForm(member));
   const [saving, setSaving] = useState(false);
-  const [projectQuery, setProjectQuery] = useState("");
   // Kept between requests: people usually ask the same board member.
   const [boardId, setBoardId] = useState("");
   // Set after a successful submit: shows the confirmation instead of the form.
@@ -71,10 +45,6 @@ export default function RequestForm({
     () => orderProjects(allProjects ?? [], person.projects),
     [allProjects, person.projects],
   );
-  const query = projectQuery.trim().toLowerCase();
-  const shownProjects = query
-    ? projectOptions.filter((p) => p.name.toLowerCase().includes(query))
-    : projectOptions;
   // Chosen projects in list order (not click order).
   const chosenProjects = projectOptions
     .filter((p) => form.projects.includes(p.name))
@@ -85,7 +55,7 @@ export default function RequestForm({
   const problems = [
     !board && "a board member to notify",
     !form.fullName.trim() && "a name",
-    form.projects.length === 0 && "at least one project",
+    form.projects.length === 0 && !person?.title && "at least one project",
     (!form.startMonth || form.startMonth > maxMonth) && "a start month (not in the future)",
     !(hours >= MIN_HOURS && hours <= MAX_HOURS) && `hours per week (${MIN_HOURS}–${MAX_HOURS})`,
     form.requestReason.length > MAX_REASON && `a shorter reason (max ${MAX_REASON} characters)`,
@@ -93,7 +63,6 @@ export default function RequestForm({
 
   const changeFor = (id) => {
     setForId(id);
-    setProjectQuery("");
     setForm(initialForm(people.find((p) => p.id === id)));
   };
 
@@ -124,7 +93,6 @@ export default function RequestForm({
         forSelf: person.id === member.id,
         forName: form.fullName.trim(),
       });
-      setProjectQuery("");
       setForm(initialForm(person));
       onCreated();
     } catch (err) {
@@ -137,6 +105,7 @@ export default function RequestForm({
   const previewRequest = {
     fullName: form.fullName,
     projects: chosenProjects,
+    roleTitle: person?.title ?? "",
     startMonth: form.startMonth,
     hoursPerWeek: form.hoursPerWeek,
   };
@@ -232,66 +201,31 @@ export default function RequestForm({
           />
         </div>
 
-        <fieldset className="space-y-2">
-          <legend className="text-xs text-white/70 mb-1.5">Projects</legend>
-          <p className="text-[11px] text-white/45">
-            {person.projects.length > 0
-              ? "Current projects are ticked. Add earlier ones too, e.g. after switching teams."
-              : `${person.id === member.id ? "You aren't" : `${person.fullName} isn't`} on a project right now - tick the ones ${person.id === member.id ? "you" : "they"} worked on.`}
-          </p>
-          {projectOptions.length >= SEARCH_FROM && (
-            <>
-              <label htmlFor="cert-project-search" className="sr-only">
-                Search projects
-              </label>
-              <input
-                id="cert-project-search"
-                type="search"
-                value={projectQuery}
-                onChange={(e) => setProjectQuery(e.target.value)}
-                placeholder="Search projects…"
-                className="field-input"
-              />
-            </>
-          )}
-          <div className="max-h-64 overflow-y-auto rounded-lg border border-white/10 bg-canvas/30 p-1">
-            {projectOptions.length === 0 ? (
-              <p className="px-2 py-2 text-sm text-white/60">No projects found.</p>
-            ) : shownProjects.length === 0 ? (
-              <p className="px-2 py-2 text-sm text-white/60">No project matches “{projectQuery}”.</p>
-            ) : (
-              shownProjects.map((project) => (
-                <label
-                  key={project.name}
-                  className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-white/80 cursor-pointer hover:bg-white/5 focus-within:bg-white/5"
-                >
-                  <input
-                    type="checkbox"
-                    checked={form.projects.includes(project.name)}
-                    onChange={() => toggleProject(project.name)}
-                    className="h-4 w-4 shrink-0 accent-accent focus-visible:ring-2 focus-visible:ring-accent"
-                  />
-                  <span className="min-w-0 flex-1 truncate">{project.name}</span>
-                  {project.current && (
-                    <span className="shrink-0 rounded-full border border-accent/40 bg-accent/10 px-1.5 text-[10px] text-blue-200">
-                      current
-                    </span>
-                  )}
-                  {project.status && project.status !== "active" && (
-                    <span className="shrink-0 rounded-full border border-white/15 bg-white/5 px-1.5 text-[10px] text-white/55">
-                      {formatEnumLabel(project.status)}
-                    </span>
-                  )}
-                </label>
-              ))
-            )}
-          </div>
-          {chosenProjects.length > 0 && (
-            <p className="text-[11px] text-white/50">
-              {chosenProjects.length} selected: {chosenProjects.join(", ")}
+        {person.title && (
+          <div className="space-y-1.5">
+            <p className="text-xs text-white/70">Role on the certificate</p>
+            <p className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white">
+              {person.title}
             </p>
-          )}
-        </fieldset>
+            <p className="text-[11px] text-white/45">
+              From the Board membership (change it in Members → Memberships).
+              Printed as “contributing as {person.title}”; projects are optional.
+            </p>
+          </div>
+        )}
+
+        <ProjectPicker
+          key={person.id}
+          idPrefix="cert"
+          options={projectOptions}
+          selected={form.projects}
+          onToggle={toggleProject}
+          hint={
+            person.projects.length > 0
+              ? "Current projects are ticked. Add earlier ones too, e.g. after switching teams."
+              : `${person.id === member.id ? "You aren't" : `${person.fullName} isn't`} on a project right now - tick the ones ${person.id === member.id ? "you" : "they"} worked on.`
+          }
+        />
 
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="space-y-1.5">

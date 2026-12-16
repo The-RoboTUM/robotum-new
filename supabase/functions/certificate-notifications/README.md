@@ -6,6 +6,7 @@ Sends the membership certificate emails (migration `0015_membership_certificates
 | --- | --- |
 | A request is created | the Board member the requester picked (`notify_board_member`) |
 | A request is signed | the requester, plus the member on the certificate if a project lead asked for them |
+| A Board member issues a certificate directly (migration `0016`) | the member on the certificate |
 
 All emails go to `members_personal.robotum_email`. They are sent through the **Gmail API** by the Google Workspace service account the other Supabase functions already use, acting as the `MAIL_SENDER` mailbox through domain-wide delegation.
 Each email is sent at most once: the function stamps `board_notified_at` / `requester_notified_at` before sending, and clears the stamp again if sending fails.

@@ -9,6 +9,7 @@ import {
 import { downloadBlob } from "@utils/certificatePdf";
 import {
   certificateFileName,
+  formatContribution,
   formatHours,
   formatMonthYear,
 } from "@utils/certificateText";
@@ -66,17 +67,20 @@ export default function RequestInbox({ requests, loading, memberId, onChanged, o
                     <StatusBadge status={r.status} />
                   </div>
                   <p className="text-sm text-white/70">
-                    {r.projects.join(", ")} · since {formatMonthYear(r.startMonth)} ·{" "}
+                    {formatContribution(r)} · since {formatMonthYear(r.startMonth)} ·{" "}
                     {formatHours(r.hoursPerWeek)} h/week
                   </p>
                   <p className="text-xs text-white/50">
-                    Requested {formatShortDate(r.createdAt)}
-                    {r.requestedBy !== memberId && r.requestedByName
+                    {r.issued
+                      ? `Issued ${formatShortDate(r.signedOn)} by ${r.signerName}`
+                      : `Requested ${formatShortDate(r.createdAt)}`}
+                    {!r.issued && (r.requestedBy !== memberId && r.requestedByName
                       ? ` by ${r.requestedByName}`
                       : r.memberId !== memberId
                         ? " by you"
-                        : ""}
+                        : "")}
                     {r.status === CERTIFICATE_STATUS.SIGNED &&
+                      !r.issued &&
                       ` · signed ${formatShortDate(r.signedOn)} by ${r.signerName}`}
                     {r.status === CERTIFICATE_STATUS.DECLINED &&
                       ` · declined ${formatShortDate(r.declinedAt)}`}

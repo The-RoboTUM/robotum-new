@@ -2,6 +2,10 @@
 import clsx from "clsx";
 import { CERTIFICATE_STATUS } from "@data";
 
+// Average hours per week accepted by the forms (the DB allows up to 60).
+export const MIN_HOURS = 1;
+export const MAX_HOURS = 40;
+
 const STATUS = {
   [CERTIFICATE_STATUS.PENDING]: {
     label: "Pending",

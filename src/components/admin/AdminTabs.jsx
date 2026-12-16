@@ -1,6 +1,7 @@
 // src/components/admin/AdminTabs.jsx
 // Accessible tab strip for admin pages (WAI-ARIA tabs: arrow keys / Home / End
 // move between tabs). Pair each panel with <AdminTabPanel> using the same idPrefix.
+// A tab with `end: true` (and every tab after it) sits at the right end of the bar.
 import { useRef } from "react";
 import clsx from "clsx";
 
@@ -46,6 +47,7 @@ export default function AdminTabs({ tabs, activeId, onChange, label, idPrefix })
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={clsx(
               "flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+              tab.end && !tabs[index - 1]?.end && "ml-auto",
               active
                 ? "bg-accent/90 border-blue-300/30 text-white shadow-[0_0_20px_rgba(59,130,246,.35)]"
                 : "border-transparent text-white/70 hover:text-white hover:bg-white/10 hover:border-white/10",

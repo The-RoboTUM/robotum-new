@@ -1,5 +1,5 @@
-// Board view: sign or decline pending certificate requests, see signed ones,
-// and manage the signature image. Active tab lives in ?tab=.
+// Board view: sign or decline pending certificate requests, issue certificates
+// directly, see signed ones, and manage the signature. Active tab lives in ?tab=.
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AdminBanner from "@components/admin/AdminBanner";
@@ -10,6 +10,7 @@ import {
   CERTIFICATE_STATUS,
   declineCertificateRequest,
   downloadCertificatePdf,
+  fetchCertificateIssueMembers,
   fetchCertificateRequestsByStatus,
   fetchMySignature,
   signCertificateRequest,
@@ -17,16 +18,26 @@ import {
 import { buildCertificatePdf, downloadBlob } from "@utils/certificatePdf";
 import {
   certificateFileName,
+  formatContribution,
   formatHours,
   formatMonthYear,
   todayIsoDate,
 } from "@utils/certificateText";
 import CertificatePreview from "./CertificatePreview";
+import IssueForm from "./IssueForm";
+import RequesterView from "./RequesterView";
 import SignatureSettings from "./SignatureSettings";
 import { StatusBadge, errorText, formatShortDate } from "./certificateUi";
 
-const TAB_IDS = ["pending", "signed", "signature"];
+const TAB_IDS = ["pending", "issue", "signed", "signature"];
 const ID_PREFIX = "certificates";
+// Issue tab: issue for a member, or request your own certificate from another
+// board member (nobody signs their own).
+const ISSUE_MODES = [
+  { id: "member", label: "For a member" },
+  { id: "self", label: "For myself" },
+];
+const ISSUE_PREFIX = "certificate-issue";
 
 function useObjectUrl(blob) {
   const [url, setUrl] = useState("");
@@ -56,12 +67,16 @@ function RequestSummary({ request, myId }) {
         )}
       </div>
       <p className="text-sm text-white/70">
-        {request.projects.join(", ")} · since {formatMonthYear(request.startMonth)} ·{" "}
+        {formatContribution(request)} · since {formatMonthYear(request.startMonth)} ·{" "}
         {formatHours(request.hoursPerWeek)} h/week
       </p>
       <p className="text-xs text-white/50">
-        Requested {formatShortDate(request.createdAt)}
-        {request.requestedBy !== request.memberId && request.requestedByName
+        {request.issued
+          ? `Issued ${formatShortDate(request.signedOn)} by ${request.signerName} (no request)`
+          : `Requested ${formatShortDate(request.createdAt)}`}
+        {!request.issued &&
+          request.requestedBy !== request.memberId &&
+          request.requestedByName
           ? ` by ${request.requestedByName} (project lead)`
           : ""}
         {request.status === CERTIFICATE_STATUS.PENDING &&
@@ -69,6 +84,7 @@ function RequestSummary({ request, myId }) {
           !forMe &&
           ` · sent to ${request.notifyBoardMemberName}`}
         {request.status === CERTIFICATE_STATUS.SIGNED &&
+          !request.issued &&
           ` · signed ${formatShortDate(request.signedOn)} by ${request.signerName}`}
       </p>
       {request.requestReason && (
@@ -83,6 +99,7 @@ function RequestSummary({ request, myId }) {
 
 function PendingRequest({ request, myId, signerName, signature, signatureUrl, onDone, onError, goToSignature }) {
   const [mode, setMode] = useState(null); // null | "sign" | "decline"
+  const isOwn = Boolean(myId) && request.memberId === myId;
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const signedOn = todayIsoDate();
@@ -124,24 +141,31 @@ function PendingRequest({ request, myId, signerName, signature, signatureUrl, on
     <li className="card-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <RequestSummary request={request} myId={myId} />
-        <div className="flex shrink-0 gap-2">
-          <Button
-            size="sm"
-            variant={mode === "sign" ? "secondary" : "primary"}
-            onClick={() => setMode(mode === "sign" ? null : "sign")}
-            aria-expanded={mode === "sign"}
-          >
-            {mode === "sign" ? "Close" : "Review & sign"}
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setMode(mode === "decline" ? null : "decline")}
-            aria-expanded={mode === "decline"}
-          >
-            Decline
-          </Button>
-        </div>
+        {isOwn ? (
+          <p className="text-xs text-white/50 sm:max-w-[14rem] sm:text-right">
+            Your own certificate - another board member signs it. You can
+            withdraw it under Issue certificate → For myself.
+          </p>
+        ) : (
+          <div className="flex shrink-0 gap-2">
+            <Button
+              size="sm"
+              variant={mode === "sign" ? "secondary" : "primary"}
+              onClick={() => setMode(mode === "sign" ? null : "sign")}
+              aria-expanded={mode === "sign"}
+            >
+              {mode === "sign" ? "Close" : "Review & sign"}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setMode(mode === "decline" ? null : "decline")}
+              aria-expanded={mode === "decline"}
+            >
+              Decline
+            </Button>
+          </div>
+        )}
       </div>
 
       {mode === "sign" && (
@@ -204,7 +228,13 @@ function PendingRequest({ request, myId, signerName, signature, signatureUrl, on
   );
 }
 
-export default function BoardQueue({ member }) {
+export default function BoardQueue({ member, allProjects, boardMembers }) {
+  const [issueMode, setIssueMode] = useState(ISSUE_MODES[0].id);
+  // Other board members only: you can't ask yourself to sign.
+  const otherBoardMembers = useMemo(
+    () => (boardMembers ?? []).filter((b) => b.id !== member.id),
+    [boardMembers, member.id],
+  );
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = TAB_IDS.includes(searchParams.get("tab")) ? searchParams.get("tab") : TAB_IDS[0];
   const [successMsg, setSuccessMsg] = useState("");
@@ -221,6 +251,10 @@ export default function BoardQueue({ member }) {
     [],
     { errorMessage: "Failed to load signed certificates.", initialData: [] },
   );
+  const issueMembers = useAsyncData(fetchCertificateIssueMembers, [], {
+    errorMessage: "Failed to load members. Has migration 0016 been applied?",
+    initialData: [],
+  });
   const signatureData = useAsyncData(() => fetchMySignature(member.id), [member.id], {
     errorMessage: "Failed to load your signature.",
   });
@@ -241,10 +275,12 @@ export default function BoardQueue({ member }) {
   const tabs = useMemo(
     () => [
       { id: "pending", label: "To sign", count: pending.data?.length ?? 0 },
-      { id: "signed", label: "Signed", count: signed.data?.length ?? 0 },
+      { id: "issue", label: "Issue certificate" },
       { id: "signature", label: "My signature" },
+      // Right end of the bar, without a count: nothing left to do there.
+      { id: "signed", label: "Signed", end: true },
     ],
-    [pending.data, signed.data],
+    [pending.data],
   );
 
   const changeTab = (tabId) => {
@@ -285,7 +321,11 @@ export default function BoardQueue({ member }) {
     }
   };
 
-  const loadError = pending.error || signed.error || signatureData.error;
+  const loadError =
+    pending.error ||
+    signed.error ||
+    signatureData.error ||
+    (activeTab === "issue" && issueMode === "member" ? issueMembers.error : "");
 
   return (
     <>
@@ -325,6 +365,45 @@ export default function BoardQueue({ member }) {
               ))}
             </ul>
           ))}
+
+        {activeTab === "issue" && (
+          <AdminTabs
+            tabs={ISSUE_MODES}
+            activeId={issueMode}
+            onChange={setIssueMode}
+            label="Who the certificate is for"
+            idPrefix={ISSUE_PREFIX}
+          />
+        )}
+        {activeTab === "issue" && issueMode === "self" && (
+          <AdminTabPanel id="self" idPrefix={ISSUE_PREFIX}>
+            <RequesterView
+              member={member}
+              leadMembers={[]}
+              allProjects={allProjects}
+              boardMembers={otherBoardMembers}
+              onChanged={() => pending.reload()}
+            />
+          </AdminTabPanel>
+        )}
+        {activeTab === "issue" && issueMode === "member" && (
+          <AdminTabPanel id="member" idPrefix={ISSUE_PREFIX}>
+            <IssueForm
+              signer={member}
+              members={issueMembers.data ?? []}
+              membersLoading={issueMembers.loading}
+              allProjects={allProjects}
+              signature={signature}
+              signatureUrl={signatureUrl}
+              onIssued={() => {
+                setActionError("");
+                signed.reload();
+              }}
+              onError={handleError}
+              goToSignature={() => changeTab("signature")}
+            />
+          </AdminTabPanel>
+        )}
 
         {activeTab === "signed" &&
           (signed.loading && signed.data.length === 0 ? (

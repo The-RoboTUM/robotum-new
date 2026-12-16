@@ -4,6 +4,8 @@
 //   * INSERT (pending)            -> the Board member the requester chose
 //   * UPDATE to status 'signed'   -> the requester, and the member on the
 //                                    certificate if a project lead asked for them
+//   * INSERT (signed)             -> the member: a Board member issued and
+//                                    signed it directly (migration 0016)
 // Each email is sent at most once: the row is stamped (board_notified_at /
 // requester_notified_at) before sending and un-stamped if sending fails, so a
 // duplicate delivery never sends twice and a failed one can be sent again.
@@ -33,10 +35,12 @@ type CertificateRow = {
   requested_by_name: string | null;
   full_name: string;
   projects: string[] | null;
+  role_title: string | null;
   start_month: string;
   hours_per_week: number | string;
   request_reason: string | null;
   status: string;
+  signed_by: string | null;
   signer_name: string | null;
   signed_on: string | null;
   notify_board_member: string | null;
@@ -258,7 +262,8 @@ ${body}
 function detailsHtml(r: CertificateRow) {
   return [
     `<strong>Name:</strong> ${escapeHtml(r.full_name)}`,
-    `<strong>Projects:</strong> ${escapeHtml((r.projects ?? []).join(", "))}`,
+    ...(r.role_title ? [`<strong>Role:</strong> ${escapeHtml(r.role_title)}`] : []),
+    ...(r.projects?.length ? [`<strong>Projects:</strong> ${escapeHtml(r.projects.join(", "))}`] : []),
     `<strong>Since:</strong> ${escapeHtml(monthYear(r.start_month))}`,
     `<strong>Hours per week:</strong> ${escapeHtml(r.hours_per_week)}`,
   ].join("<br>");
@@ -297,7 +302,8 @@ async function notifyBoard(r: CertificateRow) {
           ? `${requester} requested a membership certificate for ${r.full_name}.`
           : `${requester} requested a membership certificate.`,
         `Name: ${r.full_name}`,
-        `Projects: ${(r.projects ?? []).join(", ")}`,
+        ...(r.role_title ? [`Role: ${r.role_title}`] : []),
+        ...(r.projects?.length ? [`Projects: ${r.projects.join(", ")}`] : []),
         `Since: ${monthYear(r.start_month)}`,
         `Hours per week: ${r.hours_per_week}`,
         ...(r.request_reason ? [`Reason: ${r.request_reason}`] : []),
@@ -309,10 +315,14 @@ async function notifyBoard(r: CertificateRow) {
 }
 
 async function notifySigned(r: CertificateRow) {
-  const people = await membersById([r.requested_by, r.member_id]);
+  // Issued by a Board member (0016): they signed it themselves, so only the
+  // member needs the email.
+  const issued = Boolean(r.signed_by && r.requested_by === r.signed_by);
+  const recipients = issued ? [r.member_id] : [r.requested_by, r.member_id];
+  const people = await membersById(recipients);
   const to = [
     ...new Set(
-      [r.requested_by, r.member_id]
+      recipients
         .map((id) => (id ? people.get(id)?.robotum_email : null))
         .filter((email): email is string => Boolean(email)),
     ),
@@ -332,7 +342,7 @@ async function notifySigned(r: CertificateRow) {
         subject,
         [
           "Hi,",
-          `the Certificate of Membership and Contribution for ${escapeHtml(r.full_name)} has been signed${signed ? ` ${escapeHtml(signed)}` : ""}.`,
+          `the Certificate of Membership and Contribution for ${escapeHtml(r.full_name)} has been ${issued ? "issued and " : ""}signed${signed ? ` ${escapeHtml(signed)}` : ""}.`,
           "You can download the PDF under “My requests”.",
         ],
         "Download certificate",
@@ -340,7 +350,7 @@ async function notifySigned(r: CertificateRow) {
       text: [
         "Hi,",
         "",
-        `the Certificate of Membership and Contribution for ${r.full_name} has been signed${signed ? ` ${signed}` : ""}.`,
+        `the Certificate of Membership and Contribution for ${r.full_name} has been ${issued ? "issued and " : ""}signed${signed ? ` ${signed}` : ""}.`,
         `Download it under "My requests": ${PAGE_URL}`,
       ].join("\n"),
     }));
@@ -371,12 +381,10 @@ Deno.serve(async (req) => {
     if (payload.type === "INSERT" && r.status === "pending" && r.notify_board_member && !r.board_notified_at) {
       return json({ result: await notifyBoard(r) });
     }
-    if (
-      payload.type === "UPDATE" &&
-      r.status === "signed" &&
-      payload.old_record?.status !== "signed" &&
-      !r.requester_notified_at
-    ) {
+    const becameSigned =
+      (payload.type === "UPDATE" && payload.old_record?.status !== "signed") ||
+      payload.type === "INSERT"; // issued by a Board member (0016)
+    if (becameSigned && r.status === "signed" && !r.requester_notified_at) {
       return json({ result: await notifySigned(r) });
     }
     return json({ result: "ignored" });
