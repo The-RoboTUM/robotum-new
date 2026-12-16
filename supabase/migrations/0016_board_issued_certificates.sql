@@ -13,6 +13,11 @@
 -- An issued certificate has requested_by = signed_by = the Board member and no
 -- notify_board_member. The certificate-notifications Edge Function emails the
 -- member on such an INSERT (redeploy it with this change).
+--
+-- Board members can also request their own certificate (Issue tab → "For
+-- myself"; create_certificate_request already allows requests for yourself).
+-- Section 3 makes sure nobody signs or declines a certificate about
+-- themselves: another board member has to.
 
 -- ── 1. Members a Board member can issue a certificate for ──────────────
 -- Everyone but deleted members and the signer themselves (no self-signing).
@@ -119,6 +124,87 @@ begin
      v_me, v_me_name, p_signed_on, p_pdf_path);
 
   return p_id;
+end;
+$$;
+
+-- ── 3. No signing / declining your own certificate ─────────────────────
+-- Same as in 0015, plus the member_id <> current member check.
+create or replace function public.decline_certificate_request(p_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_board_member() then
+    raise exception 'Only board members can decline certificate requests.';
+  end if;
+  if coalesce(trim(p_reason), '') = '' then
+    raise exception 'Please give a reason.';
+  end if;
+  if exists (
+    select 1 from public.certificate_requests
+    where id = p_id and member_id = public.current_member_id()
+  ) then
+    raise exception 'This is your own certificate - withdraw it instead.';
+  end if;
+
+  update public.certificate_requests
+  set status = 'declined',
+      declined_by = public.current_member_id(),
+      declined_at = now(),
+      decline_reason = trim(p_reason)
+  where id = p_id and status = 'pending';
+
+  if not found then
+    raise exception 'This request is no longer pending.';
+  end if;
+end;
+$$;
+
+create or replace function public.sign_certificate_request(
+  p_id        uuid,
+  p_pdf_path  text,
+  p_signed_on date
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_me   uuid := public.current_member_id();
+  v_name text;
+begin
+  if not public.is_board_member() then
+    raise exception 'Only board members can sign certificates.';
+  end if;
+  if p_pdf_path is null or p_pdf_path not like p_id::text || '/%' then
+    raise exception 'Invalid certificate file.';
+  end if;
+  if p_signed_on is null or abs(p_signed_on - current_date) > 1 then
+    raise exception 'Invalid signing date.';
+  end if;
+  if exists (
+    select 1 from public.certificate_requests
+    where id = p_id and member_id = v_me
+  ) then
+    raise exception 'You cannot sign your own certificate - another board member has to.';
+  end if;
+
+  select full_name into v_name from public.members_personal where id = v_me;
+
+  update public.certificate_requests
+  set status = 'signed',
+      signed_by = v_me,
+      signer_name = v_name,
+      signed_on = p_signed_on,
+      pdf_path = p_pdf_path
+  where id = p_id and status = 'pending';
+
+  if not found then
+    raise exception 'This request is no longer pending (it may have been withdrawn).';
+  end if;
 end;
 $$;
 

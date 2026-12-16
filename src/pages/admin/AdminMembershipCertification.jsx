@@ -4,57 +4,12 @@
 //   and sign a certificate for any member directly (migration 0016).
 // - Everyone else: request a certificate (project leads also for members of
 //   their projects) and follow it in "My requests" until it can be downloaded.
-import { useState } from "react";
 import AdminLayout from "@components/admin/AdminLayout";
 import AdminBanner from "@components/admin/AdminBanner";
 import BoardQueue from "@components/admin/certificates/BoardQueue";
-import RequestForm from "@components/admin/certificates/RequestForm";
-import RequestInbox from "@components/admin/certificates/RequestInbox";
+import RequesterView from "@components/admin/certificates/RequesterView";
 import { useAsyncData } from "@hooks/useAsyncData";
-import { fetchCertificateContext, fetchMyCertificateRequests } from "@data";
-
-function RequesterView({ member, leadMembers, allProjects, boardMembers }) {
-  const [successMsg, setSuccessMsg] = useState("");
-  const [actionError, setActionError] = useState("");
-  const requests = useAsyncData(() => fetchMyCertificateRequests(member.id), [member.id], {
-    errorMessage: "Failed to load your requests.",
-    initialData: [],
-  });
-
-  const handleChanged = (message) => {
-    if (message) {
-      setActionError("");
-      setSuccessMsg(message);
-    }
-    requests.reload();
-  };
-  const handleError = (message) => {
-    setSuccessMsg("");
-    setActionError(message);
-  };
-
-  return (
-    <>
-      <AdminBanner message={requests.error || actionError} />
-      <AdminBanner message={successMsg} tone="success" />
-      <RequestForm
-        member={member}
-        leadMembers={leadMembers}
-        allProjects={allProjects}
-        boardMembers={boardMembers}
-        onCreated={handleChanged}
-        onError={handleError}
-      />
-      <RequestInbox
-        requests={requests.data ?? []}
-        loading={requests.loading}
-        memberId={member.id}
-        onChanged={handleChanged}
-        onError={handleError}
-      />
-    </>
-  );
-}
+import { fetchCertificateContext } from "@data";
 
 export default function AdminMembershipCertification() {
   const { data, loading, error } = useAsyncData(fetchCertificateContext, [], {
@@ -82,7 +37,11 @@ export default function AdminMembershipCertification() {
           your member profile.
         </div>
       ) : isBoard ? (
-        <BoardQueue member={data.member} allProjects={data.allProjects} />
+        <BoardQueue
+          member={data.member}
+          allProjects={data.allProjects}
+          boardMembers={data.boardMembers}
+        />
       ) : (
         <RequesterView
           member={data.member}

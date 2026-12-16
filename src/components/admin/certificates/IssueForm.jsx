@@ -208,8 +208,8 @@ export default function IssueForm({
             ))}
           </select>
           <p className="text-[11px] text-white/45">
-            You can’t issue a certificate for yourself - another board member
-            has to sign it.
+            You can’t issue a certificate for yourself - use “For myself” above
+            to request yours from another board member.
           </p>
         </div>
 
