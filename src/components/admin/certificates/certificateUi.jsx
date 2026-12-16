@@ -5,6 +5,8 @@ import { CERTIFICATE_STATUS } from "@data";
 // Average hours per week accepted by the forms (the DB allows up to 60).
 export const MIN_HOURS = 1;
 export const MAX_HOURS = 40;
+// Role / title on the certificate (the DB allows up to 120).
+export const MAX_ROLE = 120;
 
 const STATUS = {
   [CERTIFICATE_STATUS.PENDING]: {

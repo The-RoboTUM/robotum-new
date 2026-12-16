@@ -82,21 +82,41 @@ export function formatHours(hours) {
 
 /**
  * The main paragraph, split into plain and highlighted (variable) segments so
- * the preview can mark what the requester filled in.
+ * the preview can mark what the requester filled in. The contribution is the
+ * role ("as Treasurer"), the projects ("as a participant in the X project")
+ * or both.
  * @returns {{ text: string, variable?: boolean }[]}
  */
-export function certificateBodySegments({ projects, startMonth, hoursPerWeek }) {
+export function certificateBodySegments({ projects, roleTitle, startMonth, hoursPerWeek }) {
+  const role = String(roleTitle ?? "").trim();
+  const projectPhrase = formatProjectPhrase(projects);
+  const contribution = [];
+  if (role) contribution.push({ text: "as " }, { text: role, variable: true });
+  if (role && projectPhrase) contribution.push({ text: " and " });
+  if (projectPhrase || !role) {
+    contribution.push(
+      { text: "as a participant in " },
+      { text: projectPhrase || "…", variable: true },
+    );
+  }
   return [
     {
-      text: "has been an active member of roboTUM and its supporting legal entity, NEXT Prototypes e.V., contributing as a participant in ",
+      text: "has been an active member of roboTUM and its supporting legal entity, NEXT Prototypes e.V., contributing ",
     },
-    { text: formatProjectPhrase(projects) || "…", variable: true },
+    ...contribution,
     { text: " since " },
     { text: formatMonthYear(startMonth) || "…", variable: true },
     { text: ", with an average commitment of " },
     { text: formatHours(hoursPerWeek) || "…", variable: true },
     { text: " hours per week." },
   ];
+}
+
+/** "Treasurer · Humanoid, Drone" for lists (either part may be missing). */
+export function formatContribution({ roleTitle, projects }) {
+  return [String(roleTitle ?? "").trim(), (projects ?? []).join(", ")]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** Safe file name for the downloaded PDF. */

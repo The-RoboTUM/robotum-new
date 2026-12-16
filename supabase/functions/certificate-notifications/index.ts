@@ -35,6 +35,7 @@ type CertificateRow = {
   requested_by_name: string | null;
   full_name: string;
   projects: string[] | null;
+  role_title: string | null;
   start_month: string;
   hours_per_week: number | string;
   request_reason: string | null;
@@ -261,7 +262,8 @@ ${body}
 function detailsHtml(r: CertificateRow) {
   return [
     `<strong>Name:</strong> ${escapeHtml(r.full_name)}`,
-    `<strong>Projects:</strong> ${escapeHtml((r.projects ?? []).join(", "))}`,
+    ...(r.role_title ? [`<strong>Role:</strong> ${escapeHtml(r.role_title)}`] : []),
+    ...(r.projects?.length ? [`<strong>Projects:</strong> ${escapeHtml(r.projects.join(", "))}`] : []),
     `<strong>Since:</strong> ${escapeHtml(monthYear(r.start_month))}`,
     `<strong>Hours per week:</strong> ${escapeHtml(r.hours_per_week)}`,
   ].join("<br>");
@@ -300,7 +302,8 @@ async function notifyBoard(r: CertificateRow) {
           ? `${requester} requested a membership certificate for ${r.full_name}.`
           : `${requester} requested a membership certificate.`,
         `Name: ${r.full_name}`,
-        `Projects: ${(r.projects ?? []).join(", ")}`,
+        ...(r.role_title ? [`Role: ${r.role_title}`] : []),
+        ...(r.projects?.length ? [`Projects: ${r.projects.join(", ")}`] : []),
         `Since: ${monthYear(r.start_month)}`,
         `Hours per week: ${r.hours_per_week}`,
         ...(r.request_reason ? [`Reason: ${r.request_reason}`] : []),

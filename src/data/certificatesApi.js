@@ -24,6 +24,7 @@ const REQUEST_SELECT = `
   requested_by_name,
   full_name,
   projects,
+  role_title,
   start_month,
   hours_per_week,
   request_reason,
@@ -50,6 +51,7 @@ function normalizeRequest(row) {
     requestedByName: row.requested_by_name ?? "",
     fullName: row.full_name ?? "",
     projects: row.projects ?? [],
+    roleTitle: row.role_title ?? "",
     startMonth: row.start_month,
     hoursPerWeek: row.hours_per_week == null ? null : Number(row.hours_per_week),
     requestReason: row.request_reason ?? "",
@@ -77,6 +79,8 @@ function normalizePerson(person) {
     id: person.id,
     fullName: person.full_name ?? "",
     email: person.email ?? "",
+    // Membership title (Board first), the form's role preselection.
+    title: person.title ?? "",
     projects: Array.isArray(person.projects) ? person.projects : [],
   };
 }
@@ -134,6 +138,7 @@ export async function createCertificateRequest({
   memberId,
   fullName,
   projects,
+  roleTitle,
   startMonth, // "YYYY-MM"
   hoursPerWeek,
   requestReason,
@@ -147,6 +152,7 @@ export async function createCertificateRequest({
     p_hours_per_week: Number(hoursPerWeek),
     p_notify_board_member: notifyBoardMemberId,
     p_request_reason: (requestReason ?? "").trim() || null,
+    p_role_title: (roleTitle ?? "").trim() || null,
   });
   if (error) throw error;
   return data;
@@ -225,7 +231,7 @@ export async function signCertificateRequest({ requestId, pdfBytes, signedOn }) 
 /**
  * Board: everyone a certificate can be issued for (not deleted, not self),
  * with their current projects for the form's preselection.
- * @returns {Promise<{ id: string, fullName: string, status: string, projects: string[] }[]>}
+ * @returns {Promise<{ id: string, fullName: string, status: string, title: string, projects: string[] }[]>}
  */
 export async function fetchCertificateIssueMembers() {
   const { data, error } = await supabase.rpc("certificate_issue_members");
@@ -236,6 +242,7 @@ export async function fetchCertificateIssueMembers() {
       id: m.id,
       fullName: m.full_name ?? "",
       status: m.status ?? "",
+      title: m.title ?? "",
       projects: Array.isArray(m.projects) ? m.projects : [],
     }));
 }
@@ -250,6 +257,7 @@ export async function issueCertificate({
   memberId,
   fullName,
   projects,
+  roleTitle,
   startMonth, // "YYYY-MM"
   hoursPerWeek,
   signedOn, // "YYYY-MM-DD", the date printed on the PDF
@@ -274,6 +282,7 @@ export async function issueCertificate({
     p_hours_per_week: Number(hoursPerWeek),
     p_pdf_path: path,
     p_signed_on: signedOn,
+    p_role_title: (roleTitle ?? "").trim() || null,
   });
   if (error) {
     const { error: cleanupError } = await supabase.storage

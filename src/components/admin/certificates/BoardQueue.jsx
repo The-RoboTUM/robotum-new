@@ -18,6 +18,7 @@ import {
 import { buildCertificatePdf, downloadBlob } from "@utils/certificatePdf";
 import {
   certificateFileName,
+  formatContribution,
   formatHours,
   formatMonthYear,
   todayIsoDate,
@@ -66,7 +67,7 @@ function RequestSummary({ request, myId }) {
         )}
       </div>
       <p className="text-sm text-white/70">
-        {request.projects.join(", ")} · since {formatMonthYear(request.startMonth)} ·{" "}
+        {formatContribution(request)} · since {formatMonthYear(request.startMonth)} ·{" "}
         {formatHours(request.hoursPerWeek)} h/week
       </p>
       <p className="text-xs text-white/50">
@@ -323,7 +324,7 @@ export default function BoardQueue({ member, allProjects, boardMembers }) {
     pending.error ||
     signed.error ||
     signatureData.error ||
-    (activeTab === "issue" ? issueMembers.error : "");
+    (activeTab === "issue" && issueMode === "member" ? issueMembers.error : "");
 
   return (
     <>
