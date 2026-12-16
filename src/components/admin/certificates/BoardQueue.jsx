@@ -276,10 +276,11 @@ export default function BoardQueue({ member, allProjects, boardMembers }) {
     () => [
       { id: "pending", label: "To sign", count: pending.data?.length ?? 0 },
       { id: "issue", label: "Issue certificate" },
-      { id: "signed", label: "Signed", count: signed.data?.length ?? 0 },
       { id: "signature", label: "My signature" },
+      // Last and without a count: nothing left to do there.
+      { id: "signed", label: "Signed" },
     ],
-    [pending.data, signed.data],
+    [pending.data],
   );
 
   const changeTab = (tabId) => {
