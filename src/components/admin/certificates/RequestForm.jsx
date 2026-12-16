@@ -8,7 +8,7 @@ import { createCertificateRequest } from "@data";
 import { currentMonthValue } from "@utils/certificateText";
 import CertificatePreview from "./CertificatePreview";
 import ProjectPicker, { orderProjects } from "./ProjectPicker";
-import { MAX_HOURS, MAX_ROLE, MIN_HOURS, errorText } from "./certificateUi";
+import { MAX_HOURS, MIN_HOURS, errorText } from "./certificateUi";
 
 const MAX_REASON = 1000;
 
@@ -16,7 +16,6 @@ function initialForm(person) {
   return {
     fullName: person?.fullName ?? "",
     projects: person?.projects ?? [],
-    roleTitle: person?.title ?? "",
     startMonth: "",
     hoursPerWeek: "",
     requestReason: "",
@@ -56,7 +55,7 @@ export default function RequestForm({
   const problems = [
     !board && "a board member to notify",
     !form.fullName.trim() && "a name",
-    form.projects.length === 0 && !form.roleTitle.trim() && "at least one project or a role",
+    form.projects.length === 0 && !person?.title && "at least one project",
     (!form.startMonth || form.startMonth > maxMonth) && "a start month (not in the future)",
     !(hours >= MIN_HOURS && hours <= MAX_HOURS) && `hours per week (${MIN_HOURS}–${MAX_HOURS})`,
     form.requestReason.length > MAX_REASON && `a shorter reason (max ${MAX_REASON} characters)`,
@@ -84,7 +83,6 @@ export default function RequestForm({
         memberId: person.id,
         fullName: form.fullName,
         projects: chosenProjects,
-        roleTitle: form.roleTitle,
         startMonth: form.startMonth,
         hoursPerWeek: hours,
         requestReason: form.requestReason,
@@ -107,7 +105,7 @@ export default function RequestForm({
   const previewRequest = {
     fullName: form.fullName,
     projects: chosenProjects,
-    roleTitle: form.roleTitle,
+    roleTitle: person?.title ?? "",
     startMonth: form.startMonth,
     hoursPerWeek: form.hoursPerWeek,
   };
@@ -203,24 +201,18 @@ export default function RequestForm({
           />
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="cert-role" className="text-xs text-white/70">
-            Role / title <span className="text-white/40">(optional if projects are ticked)</span>
-          </label>
-          <input
-            id="cert-role"
-            type="text"
-            maxLength={MAX_ROLE}
-            value={form.roleTitle}
-            onChange={(e) => setForm((f) => ({ ...f, roleTitle: e.target.value }))}
-            className="field-input"
-            placeholder="e.g. Treasurer, Head of Software"
-          />
-          <p className="text-[11px] text-white/45">
-            Printed as “contributing as …”. Prefilled from the membership title -
-            board members usually give their role instead of projects.
-          </p>
-        </div>
+        {person.title && (
+          <div className="space-y-1.5">
+            <p className="text-xs text-white/70">Role on the certificate</p>
+            <p className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white">
+              {person.title}
+            </p>
+            <p className="text-[11px] text-white/45">
+              From the Board membership (change it in Members → Memberships).
+              Printed as “contributing as {person.title}”; projects are optional.
+            </p>
+          </div>
+        )}
 
         <ProjectPicker
           key={person.id}
@@ -231,7 +223,7 @@ export default function RequestForm({
           hint={
             person.projects.length > 0
               ? "Current projects are ticked. Add earlier ones too, e.g. after switching teams."
-              : `${person.id === member.id ? "You aren't" : `${person.fullName} isn't`} on a project right now - tick the ones ${person.id === member.id ? "you" : "they"} worked on, or just give a role.`
+              : `${person.id === member.id ? "You aren't" : `${person.fullName} isn't`} on a project right now - tick the ones ${person.id === member.id ? "you" : "they"} worked on.`
           }
         />
 

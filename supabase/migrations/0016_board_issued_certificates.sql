@@ -3,10 +3,11 @@
 -- is_project_lead_of, is_notifiable_board_member). Safe to re-run.
 -- Page: /admin/membership-certification.
 --
--- 1. Role / title on the certificate (role_title): "contributing as
---    Treasurer since …". Prefilled from the member's membership title (Board
---    first). A certificate needs projects, a role, or both - board members
---    usually have a role and no project.
+-- 1. Role on the certificate (role_title): "contributing as Treasurer
+--    since …". Only for board members: the server copies it from their Board
+--    membership's title (member_memberships.title; "Board Member" if empty)
+--    - it is never typed in. A certificate needs projects, a role, or both;
+--    board members usually have a role and no project.
 -- 2. Board members issue certificates themselves: fill in the details for
 --    any member and sign right away, without a request (issue_certificate).
 --    The browser picks a new uuid, builds the signed PDF, uploads it to
@@ -21,7 +22,7 @@
 --    themselves (section 6).
 --
 -- The old frontend keeps working after this runs: create_certificate_request
--- only gains an optional parameter.
+-- keeps its parameters.
 
 -- ── 1. Role / title column ─────────────────────────────────────────────
 alter table public.certificate_requests
@@ -36,24 +37,24 @@ alter table public.certificate_requests
   add constraint certificate_requests_content_check
   check (cardinality(projects) > 0 or coalesce(trim(role_title), '') <> '');
 
--- The title to prefill: the Board membership's title, else any membership
--- title (member_memberships.title, migration 0003).
-create or replace function public.certificate_member_title(p_member uuid)
+-- The role printed for a board member: their Board membership's title, or
+-- "Board Member" if it has none. Null for everyone else.
+create or replace function public.certificate_board_title(p_member uuid)
 returns text
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select mm.title
+  select coalesce(nullif(trim(mm.title), ''), 'Board Member')
   from public.member_memberships mm
   where mm.member_id = p_member
-    and coalesce(trim(mm.title), '') <> ''
-  order by (mm.membership_type = 'Board') desc, mm.membership_type
+    and mm.membership_type = 'Board'
+  order by nullif(trim(mm.title), '') nulls last
   limit 1;
 $$;
 
--- ── 2. Page context, now with each person's title ──────────────────────
+-- ── 2. Page context, now with each person's board title (or null) ──────────────────────
 create or replace function public.certificate_context()
 returns jsonb
 language sql
@@ -72,7 +73,7 @@ as $$
         'id', me.id,
         'full_name', me.full_name,
         'email', me.robotum_email,
-        'title', public.certificate_member_title(me.id),
+        'title', public.certificate_board_title(me.id),
         'projects', to_jsonb(public.certificate_project_names(me.id))
       )
       from me
@@ -104,7 +105,7 @@ as $$
         jsonb_build_object(
           'id', x.id,
           'full_name', x.full_name,
-          'title', public.certificate_member_title(x.id),
+          'title', public.certificate_board_title(x.id),
           'projects', to_jsonb(public.certificate_project_names(x.id))
         )
         order by x.full_name
@@ -122,8 +123,9 @@ as $$
   );
 $$;
 
--- ── 3. Request (0015) + optional role ──────────────────────────────────
-drop function if exists public.create_certificate_request(uuid, text, text[], date, numeric, uuid, text);
+-- ── 3. Request (0015) + role for board members ─────────────────────────
+-- Earlier draft of this file (with a typed-in p_role_title).
+drop function if exists public.create_certificate_request(uuid, text, text[], date, numeric, uuid, text, text);
 
 create or replace function public.create_certificate_request(
   p_member_id      uuid,
@@ -132,8 +134,7 @@ create or replace function public.create_certificate_request(
   p_start_month    date,
   p_hours_per_week numeric,
   p_notify_board_member uuid,
-  p_request_reason text default null,
-  p_role_title     text default null
+  p_request_reason text default null
 )
 returns uuid
 language plpgsql
@@ -145,7 +146,7 @@ declare
   v_me_name text;
   v_board_name text;
   v_allowed text[];
-  v_role    text := nullif(trim(coalesce(p_role_title, '')), '');
+  v_role    text := public.certificate_board_title(p_member_id);
   v_id      uuid;
 begin
   if v_me is null then
@@ -161,10 +162,7 @@ begin
     raise exception 'Please enter a name.';
   end if;
   if coalesce(cardinality(p_projects), 0) = 0 and v_role is null then
-    raise exception 'Please choose at least one project or enter a role.';
-  end if;
-  if length(coalesce(v_role, '')) > 120 then
-    raise exception 'Please keep the role under 120 characters.';
+    raise exception 'Please choose at least one project.';
   end if;
   select coalesce(array_agg(p.name), '{}') into v_allowed
   from public.projects p
@@ -226,7 +224,7 @@ begin
         'id', m.id,
         'full_name', m.full_name,
         'status', m.status::text,
-        'title', public.certificate_member_title(m.id),
+        'title', public.certificate_board_title(m.id),
         'projects', to_jsonb(public.certificate_project_names(m.id))
       )
       order by m.full_name
@@ -240,8 +238,8 @@ end;
 $$;
 
 -- ── 5. Issue = create + sign in one step ───────────────────────────────
--- Earlier draft of this file (without p_role_title).
-drop function if exists public.issue_certificate(uuid, uuid, text, text[], date, numeric, text, date);
+-- Earlier draft of this file (with a typed-in p_role_title).
+drop function if exists public.issue_certificate(uuid, uuid, text, text[], date, numeric, text, date, text);
 
 create or replace function public.issue_certificate(
   p_id             uuid,
@@ -251,8 +249,7 @@ create or replace function public.issue_certificate(
   p_start_month    date,
   p_hours_per_week numeric,
   p_pdf_path       text,
-  p_signed_on      date,
-  p_role_title     text default null
+  p_signed_on      date
 )
 returns uuid
 language plpgsql
@@ -263,7 +260,7 @@ declare
   v_me      uuid := public.current_member_id();
   v_me_name text;
   v_allowed text[];
-  v_role    text := nullif(trim(coalesce(p_role_title, '')), '');
+  v_role    text := public.certificate_board_title(p_member_id);
 begin
   if v_me is null or not public.is_board_member() then
     raise exception 'Only board members can issue certificates.';
@@ -284,10 +281,7 @@ begin
     raise exception 'Please enter a name.';
   end if;
   if coalesce(cardinality(p_projects), 0) = 0 and v_role is null then
-    raise exception 'Please choose at least one project or enter a role.';
-  end if;
-  if length(coalesce(v_role, '')) > 120 then
-    raise exception 'Please keep the role under 120 characters.';
+    raise exception 'Please choose at least one project.';
   end if;
   select coalesce(array_agg(p.name), '{}') into v_allowed
   from public.projects p
@@ -405,16 +399,16 @@ begin
 end;
 $$;
 
-revoke all on function public.certificate_member_title(uuid) from public, anon;
+revoke all on function public.certificate_board_title(uuid) from public, anon;
 revoke all on function public.certificate_context() from public, anon;
-revoke all on function public.create_certificate_request(uuid, text, text[], date, numeric, uuid, text, text) from public, anon;
+revoke all on function public.create_certificate_request(uuid, text, text[], date, numeric, uuid, text) from public, anon;
 revoke all on function public.certificate_issue_members() from public, anon;
-revoke all on function public.issue_certificate(uuid, uuid, text, text[], date, numeric, text, date, text) from public, anon;
-grant execute on function public.certificate_member_title(uuid) to authenticated;
+revoke all on function public.issue_certificate(uuid, uuid, text, text[], date, numeric, text, date) from public, anon;
+grant execute on function public.certificate_board_title(uuid) to authenticated;
 grant execute on function public.certificate_context() to authenticated;
-grant execute on function public.create_certificate_request(uuid, text, text[], date, numeric, uuid, text, text) to authenticated;
+grant execute on function public.create_certificate_request(uuid, text, text[], date, numeric, uuid, text) to authenticated;
 grant execute on function public.certificate_issue_members() to authenticated;
-grant execute on function public.issue_certificate(uuid, uuid, text, text[], date, numeric, text, date, text) to authenticated;
+grant execute on function public.issue_certificate(uuid, uuid, text, text[], date, numeric, text, date) to authenticated;
 -- decline/sign keep their grants from 0015 (create or replace).
 
 notify pgrst, 'reload schema';

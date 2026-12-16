@@ -79,7 +79,8 @@ function normalizePerson(person) {
     id: person.id,
     fullName: person.full_name ?? "",
     email: person.email ?? "",
-    // Membership title (Board first), the form's role preselection.
+    // Board members only: the role printed on their certificate (Board
+    // membership title, set by the server; empty for everyone else).
     title: person.title ?? "",
     projects: Array.isArray(person.projects) ? person.projects : [],
   };
@@ -138,7 +139,6 @@ export async function createCertificateRequest({
   memberId,
   fullName,
   projects,
-  roleTitle,
   startMonth, // "YYYY-MM"
   hoursPerWeek,
   requestReason,
@@ -152,7 +152,6 @@ export async function createCertificateRequest({
     p_hours_per_week: Number(hoursPerWeek),
     p_notify_board_member: notifyBoardMemberId,
     p_request_reason: (requestReason ?? "").trim() || null,
-    p_role_title: (roleTitle ?? "").trim() || null,
   });
   if (error) throw error;
   return data;
@@ -257,7 +256,6 @@ export async function issueCertificate({
   memberId,
   fullName,
   projects,
-  roleTitle,
   startMonth, // "YYYY-MM"
   hoursPerWeek,
   signedOn, // "YYYY-MM-DD", the date printed on the PDF
@@ -282,7 +280,6 @@ export async function issueCertificate({
     p_hours_per_week: Number(hoursPerWeek),
     p_pdf_path: path,
     p_signed_on: signedOn,
-    p_role_title: (roleTitle ?? "").trim() || null,
   });
   if (error) {
     const { error: cleanupError } = await supabase.storage
