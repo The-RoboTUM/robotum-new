@@ -314,12 +314,27 @@ export default function PrivacyPolicy() {
 
               <h3 className="text-text1 font-semibold mt-2">Analytics</h3>
               <p>
-                This Application may use third-party analytics tools to monitor
-                and analyze web traffic. These tools help us understand how
-                Users interact with this Application, so we can improve its
-                functionality and user experience. The Personal Data collected
-                can include cookies and Usage Data (e.g., pages visited, time
-                spent on each page, and other similar information).
+                We count how often the pages of this website are opened, so we
+                can improve its content. We do this ourselves, without
+                third-party analytics tools and without cookies: nothing is
+                stored on your device for this purpose.
+              </p>
+              <p>
+                For each page view we store the time, the page, the type of
+                device (mobile or desktop) and, for the first page of a visit,
+                the website or campaign link you came from. To estimate the
+                number of visitors, your IP address and browser identification
+                are combined with a random value into a code (hash). The IP
+                address itself is not stored with these statistics. The random
+                value changes every day and the previous one is deleted, so we
+                cannot recognise you across days. The statistics are stored in
+                our database (Supabase) and deleted after 25 months. The legal
+                basis is our legitimate interest in improving this website
+                (Art. 6(1)(f) GDPR).
+              </p>
+              <p>
+                You can object: if your browser sends a “Do Not Track” or
+                “Global Privacy Control” signal, your visits are not counted.
               </p>
             </section>
 
@@ -497,7 +512,7 @@ export default function PrivacyPolicy() {
             </section>
 
             {/* Latest update and contact */}
-            <p className="text-white/80">Latest update: January 07, 2025</p>
+            <p className="text-white/80">Latest update: December 24, 2026</p>
 
             <p className="mt-4">
               If you have any questions about this Privacy Policy, please

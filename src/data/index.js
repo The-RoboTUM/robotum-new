@@ -13,3 +13,4 @@ export * from "./applicationsApi";
 export * from "./screeningApi";
 export * from "./accessGrantsApi";
 export * from "./certificatesApi";
+export * from "./analyticsApi";
