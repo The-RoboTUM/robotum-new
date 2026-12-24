@@ -3,6 +3,7 @@ import { logger } from "@utils/logger";
 import { Link } from "react-router-dom";
 import AdminLayout from "@components/admin/AdminLayout";
 import AdminBanner from "@components/admin/AdminBanner";
+import AnalyticsSummary from "@components/admin/analytics/AnalyticsSummary";
 import {
   adminFetchEvents,
   adminFetchFaqs,
@@ -109,6 +110,10 @@ export default function AdminDashboard() {
             >
               {group.label}
             </h2>
+
+            {group.id === "website" && canReadArea("analytics") && (
+              <AnalyticsSummary />
+            )}
 
             {/* The counts are all website content. */}
             {group.id === "website" && statCards.length > 0 && (

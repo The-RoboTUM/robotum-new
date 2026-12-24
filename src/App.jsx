@@ -3,6 +3,7 @@ import { Navigate, Routes, Route, useLocation } from "react-router-dom";
 import ScrollToHashElement from "@components/ui/ScrollToHashElement";
 import PageLoader from "@components/sections/common-sections/PageLoader";
 import ErrorBoundary from "@components/ErrorBoundary";
+import PublicPageTracking from "@components/PublicPageTracking";
 
 // 🔐 Admin route guard
 import AdminRoute from "@components/admin/AdminRoute";
@@ -49,6 +50,7 @@ const AdminEvents = lazy(() => import("@pages/admin/AdminEvents"));
 const AdminInventory = lazy(() => import("@pages/admin/AdminInventory"));
 const AdminMembers = lazy(() => import("@pages/admin/AdminMembers"));
 const AdminRecruitment = lazy(() => import("@pages/admin/AdminRecruitment"));
+const AdminAnalytics = lazy(() => import("@pages/admin/AdminAnalytics"));
 const AdminAccess = lazy(() => import("@pages/admin/AdminAccess"));
 const AdminMembershipCertification = lazy(() =>
   import("@pages/admin/AdminMembershipCertification"),
@@ -61,22 +63,24 @@ export default function App() {
         <ScrollToHashElement />
         <Routes>
           {/* Public site */}
-          <Route path="/" element={<Home />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/join" element={<Join />} />
-          {showApplicationForm && (
-            <Route path={applicationForm.path} element={<JoinApply />} />
-          )}
-          <Route path="/events" element={<Events />} />
-          <Route path="/events/:slug" element={<EventDetail />} />
-          <Route path="/partners" element={<Partners />} />
-          <Route path="/impressum" element={<Impressum />} />
-          <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-          <Route path="/gender-and-diversity" element={<GenderAndDiversity />} />
-          <Route path="/projects" element={<Projects />} />
-          <Route path="/projects/:slug" element={<ProjectDetail />} />
-          <Route path="/robocast" element={<Robocast />} />
-          <Route path="/faqs" element={<Faqs />} />
+          <Route element={<PublicPageTracking />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/join" element={<Join />} />
+            {showApplicationForm && (
+              <Route path={applicationForm.path} element={<JoinApply />} />
+            )}
+            <Route path="/events" element={<Events />} />
+            <Route path="/events/:slug" element={<EventDetail />} />
+            <Route path="/partners" element={<Partners />} />
+            <Route path="/impressum" element={<Impressum />} />
+            <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            <Route path="/gender-and-diversity" element={<GenderAndDiversity />} />
+            <Route path="/projects" element={<Projects />} />
+            <Route path="/projects/:slug" element={<ProjectDetail />} />
+            <Route path="/robocast" element={<Robocast />} />
+            <Route path="/faqs" element={<Faqs />} />
+          </Route>
 
           {/* 🔐 Admin auth (public login page) */}
           <Route path="/admin/login" element={<AdminLogin />} />
@@ -98,6 +102,7 @@ export default function App() {
               path="/admin/membership-certification"
               element={<AdminMembershipCertification />}
             />
+            <Route path="/admin/analytics" element={<AdminAnalytics />} />
             <Route path="/admin/access" element={<AdminAccess />} />
             {/* Old link: applications are now a tab of /admin/recruitment. */}
             <Route path="/admin/applications" element={<OldApplicationsRedirect />} />

@@ -35,6 +35,15 @@ export const ADMIN_AREAS = [
     description: "Manage event entries shown on the site.",
   },
   {
+    // access_area value since migration 0021. Read-only page: 'write' gives
+    // nothing extra.
+    area: "analytics",
+    path: "/admin/analytics",
+    group: "website",
+    label: "Analytics",
+    description: "How many people visit the website and which pages they open.",
+  },
+  {
     area: "inventory",
     path: "/admin/inventory",
     group: "resources",
