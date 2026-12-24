@@ -3,6 +3,7 @@ import { logger } from "@utils/logger";
 import { Link } from "react-router-dom";
 import AdminLayout from "@components/admin/AdminLayout";
 import AdminBanner from "@components/admin/AdminBanner";
+import RequestsPanel from "@components/admin/requests/RequestsPanel";
 import {
   adminFetchEvents,
   adminFetchFaqs,
@@ -96,6 +97,9 @@ export default function AdminDashboard() {
     >
       <div className="space-y-10">
         {errorMsg && <AdminBanner message={errorMsg} />}
+
+        {/* Renders nothing unless this account may decide requests. */}
+        <RequestsPanel />
 
         {groups.map((group) => (
           <section

@@ -84,6 +84,17 @@ export const ADMIN_ONLY_PAGES = [
 ];
 
 /**
+ * In the navigation for people who decide requests (Board, full admins,
+ * project leads). The page itself is open to everyone: members get to their
+ * own requests from /admin/profile.
+ */
+export const REQUESTS_PAGE = {
+  path: "/admin/requests",
+  group: "admin",
+  label: "Requests",
+};
+
+/**
  * Sidebar headings, in display order. Within a group, pages keep their order
  * from ADMIN_AREAS, followed by ADMIN_ONLY_PAGES. `pinBottom` groups sit at
  * the bottom of the sidebar, right above the account card.

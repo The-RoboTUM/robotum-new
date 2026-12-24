@@ -1,49 +1,50 @@
-// "My screener profile": which tech skill areas I review and how many.
+// How many applications I can review and whether I take new ones. The skill
+// areas are not chosen here: they come from the fields in the member profile
+// (/admin/profile), which also updates them (SkillsCard).
 import { useState } from "react";
 import Button from "@components/ui/Button";
-import { DEFAULT_SCREENER_CAPACITY, TECH_SKILL_AREAS } from "@config/screening";
-import { ChipMultiSelect } from "./screeningUi";
+import { DEFAULT_SCREENER_CAPACITY } from "@config/screening";
+import ProfileAreas from "./ProfileAreas";
 
-export default function ScreenerProfileForm({ profile, onSave, saving, onCancel }) {
-  const [skillAreas, setSkillAreas] = useState(profile?.skill_areas ?? []);
+export default function ScreenerProfileForm({
+  profile,
+  areas,
+  onSave,
+  saving,
+  onCancel,
+}) {
   const [capacity, setCapacity] = useState(
     profile?.capacity ?? DEFAULT_SCREENER_CAPACITY,
   );
   const [active, setActive] = useState(profile?.active ?? true);
 
-  const valid = skillAreas.length > 0 && Number(capacity) >= 0;
+  // New screeners need an area; existing ones may always change the rest.
+  const valid =
+    (Boolean(profile) || areas.length > 0) &&
+    capacity !== "" &&
+    Number(capacity) >= 0;
 
   return (
     <form
       className="card-surface flex max-w-2xl flex-col gap-5 p-6 sm:p-8"
       onSubmit={(e) => {
         e.preventDefault();
-        if (valid) onSave({ skillAreas, capacity: Number(capacity), active });
+        if (valid) onSave({ skillAreas: areas, capacity: Number(capacity), active });
       }}
     >
       <div>
         <h2 className="text-lg font-semibold text-white">
-          {profile ? "My screener profile" : "Become a screener"}
+          {profile ? "My availability" : "Become a screener"}
         </h2>
         <p className="mt-1 text-sm text-white/60">
           You get hard-skill reviews for applicants whose main or second skill
-          area matches yours.
+          area matches the fields in your profile.
         </p>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <span className="text-sm font-medium text-white">My skill areas</span>
-        <ChipMultiSelect
-          label="My skill areas"
-          options={TECH_SKILL_AREAS}
-          value={skillAreas}
-          onChange={setSkillAreas}
-          disabled={saving}
-        />
-        {skillAreas.length === 0 && (
-          <p className="text-xs text-white/50">Pick at least one.</p>
-        )}
-      </div>
+      <p className="text-sm text-white/60">
+        <ProfileAreas areas={areas} />
+      </p>
 
       <div className="flex flex-col gap-1">
         <label htmlFor="screener-capacity" className="text-sm font-medium text-white">
@@ -74,7 +75,7 @@ export default function ScreenerProfileForm({ profile, onSave, saving, onCancel 
 
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" loading={saving} disabled={!valid}>
-          Save profile
+          {profile ? "Save" : "Start screening"}
         </Button>
         {onCancel && (
           <Button size="sm" variant="secondary" onClick={onCancel} disabled={saving}>

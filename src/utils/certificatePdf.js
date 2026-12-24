@@ -50,7 +50,7 @@ const LATIN_FALLBACKS = {
  * character the font cannot encode: first by its base letter (ś -> s, ł -> l),
  * else by "?", instead of failing to build the PDF.
  */
-function makeSafeText(font) {
+export function makeSafeText(font) {
   const cache = new Map();
   const ok = (ch) => {
     if (!cache.has(ch)) {
