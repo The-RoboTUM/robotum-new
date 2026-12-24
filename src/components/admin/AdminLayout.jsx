@@ -1,14 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import Button from "@components/ui/Button";
+import MemberAvatar from "@components/admin/MemberAvatar";
 import { getSessionEmail, onAuthEmailChange, signOutAdmin } from "@data";
 import * as assets from "@assets";
 import { useAdminAccess } from "@hooks/useAdminAccess";
+import { useIsRequestDecider } from "@hooks/useIsRequestDecider";
+import { useMyIdentity } from "@hooks/useMyIdentity";
 import {
   ADMIN_AREAS,
   ADMIN_ONLY_PAGES,
   NAV_GROUPS,
+  REQUESTS_PAGE,
 } from "@config/adminAreas";
+
+const PROFILE_PATH = "/admin/profile";
 
 export default function AdminLayout({ children, title, description }) {
   const location = useLocation();
@@ -34,26 +40,30 @@ export default function AdminLayout({ children, title, description }) {
     };
   }, []);
 
-  const truncatedEmail = useMemo(() => {
-    if (!adminEmail) return "No email available";
-    return adminEmail.length > 26
-      ? `${adminEmail.slice(0, 23)}...`
-      : adminEmail;
-  }, [adminEmail]);
+  const identity = useMyIdentity(adminEmail);
+  // Logins without a member record have no name.
+  const displayName = identity?.fullName || adminEmail || "My profile";
 
   const handleLogout = async () => {
     await signOutAdmin();
     window.location.href = "/admin/login";
   };
 
-  // Only the pages this account may open: areas it may at least read, plus
+  // Only the pages this account may open: areas it may at least read, requests
+  // for those who decide them, plus
   // admin-only pages for admins.
   const { canReadArea, isAdmin } = useAdminAccess();
+  const isRequestDecider = useIsRequestDecider(adminEmail);
   const visiblePages = [
     ...ADMIN_AREAS.filter((a) => canReadArea(a.area)),
+    ...(isRequestDecider ? [REQUESTS_PAGE] : []),
     ...(isAdmin ? ADMIN_ONLY_PAGES : []),
   ];
-  const dashboardItem = { path: "/admin", label: "Dashboard" };
+  // Open to everyone who may enter /admin, so not part of the access areas.
+  // "My profile" is the name + photo at the bottom (mobile: in the top bar).
+  const personalItems = [
+    { path: "/admin", label: "Dashboard" },
+  ];
   const navGroups = NAV_GROUPS.map((group) => ({
     ...group,
     items: visiblePages.filter((p) => p.group === group.id),
@@ -61,7 +71,7 @@ export default function AdminLayout({ children, title, description }) {
   const topGroups = navGroups.filter((g) => !g.pinBottom);
   const bottomGroups = navGroups.filter((g) => g.pinBottom);
   // Mobile has no room for headings: one scrolling row in group order.
-  const navItems = [dashboardItem, ...navGroups.flatMap((g) => g.items)];
+  const navItems = [...personalItems, ...navGroups.flatMap((g) => g.items)];
 
   const isActive = (path) =>
     path === "/admin"
@@ -88,11 +98,16 @@ export default function AdminLayout({ children, title, description }) {
         </div>
         <div className="flex-1 min-h-0 flex flex-col">
           <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-            <SidebarLink
-              item={dashboardItem}
-              active={isActive(dashboardItem.path)}
-              className={navLinkClass}
-            />
+            <div className="space-y-1">
+              {personalItems.map((item) => (
+                <SidebarLink
+                  key={item.path}
+                  item={item}
+                  active={isActive(item.path)}
+                  className={navLinkClass}
+                />
+              ))}
+            </div>
             {topGroups.map((group) => (
               <SidebarGroup
                 key={group.id}
@@ -117,17 +132,22 @@ export default function AdminLayout({ children, title, description }) {
               </nav>
             )}
 
-            <div className="mb-3 card-surface px-3 py-2.5">
-              <p className="text-[11px] uppercase tracking-[0.12em] text-white/50">
-                Signed in as
-              </p>
-              <p
-                className="mt-1 text-sm font-medium text-white truncate"
-                title={adminEmail || "No email available"}
-              >
-                {truncatedEmail}
-              </p>
-            </div>
+            <Link
+              to={PROFILE_PATH}
+              aria-current={isActive(PROFILE_PATH) ? "page" : undefined}
+              aria-label={`My profile: ${displayName}`}
+              title={adminEmail}
+              className={`mb-3 flex items-center gap-3 px-3 py-2.5 ${navLinkClass(isActive(PROFILE_PATH))}`}
+            >
+              <MemberAvatar
+                name={displayName}
+                url={identity?.avatarUrl}
+                className="h-9 w-9 text-xs"
+              />
+              <span className="min-w-0 truncate font-medium text-white">
+                {displayName}
+              </span>
+            </Link>
 
             <Button
               variant="secondary"
@@ -148,16 +168,33 @@ export default function AdminLayout({ children, title, description }) {
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <Link to="/admin" className="flex items-center gap-2 shrink-0">
               <img src={assets.navLogo} alt="roboTUM" className="h-7 w-auto" />
-              <span className="text-sm font-semibold">roboTUM Admin</span>
+              <span className="text-sm font-semibold max-[379px]:hidden">
+                roboTUM Admin
+              </span>
             </Link>
             <div className="min-w-0 flex items-center gap-2">
-              <p
-                className="max-w-[120px] truncate text-xs text-white/70"
-                title={adminEmail || "No email available"}
+              <Link
+                to={PROFILE_PATH}
+                aria-current={isActive(PROFILE_PATH) ? "page" : undefined}
+                aria-label={`My profile: ${displayName}`}
+                className={`shrink-0 rounded-full border-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  isActive(PROFILE_PATH)
+                    ? "border-accent"
+                    : "border-transparent hover:border-white/30"
+                }`}
               >
-                {truncatedEmail}
-              </p>
-              <Button variant="secondary" size="xs" onClick={handleLogout}>
+                <MemberAvatar
+                  name={displayName}
+                  url={identity?.avatarUrl}
+                  className="h-8 w-8 text-xs"
+                />
+              </Link>
+              <Button
+                variant="secondary"
+                size="xs"
+                className="shrink-0 whitespace-nowrap"
+                onClick={handleLogout}
+              >
                 Log out
               </Button>
             </div>

@@ -42,6 +42,8 @@ const AdminSignup = lazy(() => import("@pages/admin/AdminSignup"));
 const AdminForgotPassword = lazy(() => import("@pages/admin/AdminForgotPassword"));
 const AdminResetPassword = lazy(() => import("@pages/admin/AdminResetPassword"));
 const AdminDashboard = lazy(() => import("@pages/admin/AdminDashboard"));
+const AdminProfile = lazy(() => import("@pages/admin/AdminProfile"));
+const AdminRequests = lazy(() => import("@pages/admin/AdminRequests"));
 const AdminFaqs = lazy(() => import("@pages/admin/AdminFaqs"));
 const AdminPartners = lazy(() => import("@pages/admin/AdminPartners"));
 const AdminProjects = lazy(() => import("@pages/admin/AdminProjects"));
@@ -87,6 +89,8 @@ export default function App() {
           {/* 🔐 Admin area (protected by AdminRoute) */}
           <Route element={<AdminRoute />}>
             <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/admin/profile" element={<AdminProfile />} />
+            <Route path="/admin/requests" element={<AdminRequests />} />
             <Route path="/admin/faqs" element={<AdminFaqs />} />
             <Route path="/admin/partners" element={<AdminPartners />} />
             <Route path="/admin/projects" element={<AdminProjects />} />

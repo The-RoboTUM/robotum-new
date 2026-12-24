@@ -1,4 +1,4 @@
-// Screener mode: my profile, my review board and my reviews table.
+// Screener mode: my availability, my review board and my reviews table.
 import { useMemo, useState } from "react";
 import AdminBanner from "@components/admin/AdminBanner";
 import Button from "@components/ui/Button";
@@ -7,28 +7,76 @@ import {
   adminFetchProjects,
   fetchMyHardSkillQueue,
   fetchMyScreenerProfile,
+  fetchMyOwnSkills,
   isScreeningSetupMissing,
   saveMyHardSkillReview,
   saveMyScreenerProfile,
+  updateMyScreenerAreas,
 } from "@data";
+import { TECH_SKILL_AREAS } from "@config/screening";
 import { logger } from "@utils/logger";
 import MyReviewsTable from "./MyReviewsTable";
+import ProfileAreas from "./ProfileAreas";
 import ReviewBoard from "./ReviewBoard";
 import ScreenerProfileForm from "./ScreenerProfileForm";
 import { SetupMissing } from "./screeningUi";
 
 async function loadScreener() {
   try {
-    const [profile, queue] = await Promise.all([
+    const [profile, queue, profileAreas] = await Promise.all([
       fetchMyScreenerProfile(),
       fetchMyHardSkillQueue(),
+      loadProfileAreas(),
     ]);
-    return { profile, queue, setupMissing: false };
+    return {
+      profile: await withProfileAreas(profile, profileAreas),
+      queue,
+      profileAreas: profileAreas ?? [],
+      setupMissing: false,
+    };
   } catch (err) {
     if (isScreeningSetupMissing(err)) {
       return { profile: null, queue: [], setupMissing: true };
     }
     throw err;
+  }
+}
+
+/**
+ * Technical fields from the member profile; null if the member hasn't filled
+ * in skills there yet (or they can't be loaded).
+ */
+async function loadProfileAreas() {
+  try {
+    const skills = await fetchMyOwnSkills();
+    if (!skills || !Object.values(skills).some((list) => list.length > 0)) {
+      return null;
+    }
+    return TECH_SKILL_AREAS.filter((area) => skills.skillAreas.includes(area));
+  } catch (err) {
+    logger.warn("Couldn't load skill areas from the profile:", err);
+    return null;
+  }
+}
+
+/**
+ * The member profile decides the areas. Screener profiles from before it had
+ * skills may still differ: bring them in line, since the distribution of
+ * applications reads the screener's copy.
+ */
+async function withProfileAreas(screener, areas) {
+  const same =
+    !screener ||
+    !areas ||
+    (areas.length === screener.skill_areas.length &&
+      areas.every((area) => screener.skill_areas.includes(area)));
+  if (same) return screener;
+  try {
+    await updateMyScreenerAreas(areas);
+    return { ...screener, skill_areas: areas };
+  } catch (err) {
+    logger.warn("Couldn't update the screener's areas:", err);
+    return screener;
   }
 }
 
@@ -59,6 +107,7 @@ export default function ScreenerView() {
   const [message, setMessage] = useState({ text: "", tone: "error" });
 
   const profile = profileOverride ?? data?.profile ?? null;
+  const areas = profile?.skill_areas ?? data?.profileAreas ?? [];
   const queue = useMemo(
     () =>
       (data?.queue ?? []).map((item) =>
@@ -79,11 +128,11 @@ export default function ScreenerView() {
     setMessage({ text: "", tone: "error" });
     try {
       setProfileOverride(await saveMyScreenerProfile(values));
-      setMessage({ text: "Profile saved.", tone: "success" });
+      setMessage({ text: "Saved.", tone: "success" });
       setView("board");
     } catch (err) {
       logger.error(err);
-      setMessage({ text: "Couldn't save your profile. Please try again.", tone: "error" });
+      setMessage({ text: "Couldn't save. Please try again.", tone: "error" });
     } finally {
       setSaving(false);
     }
@@ -114,6 +163,7 @@ export default function ScreenerView() {
         <AdminBanner message={message.text} tone={message.tone} />
         <ScreenerProfileForm
           profile={profile}
+          areas={areas}
           saving={saving}
           onSave={saveProfile}
           onCancel={profile ? () => setView("board") : undefined}
@@ -125,7 +175,7 @@ export default function ScreenerView() {
   const toolbar = (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-white/60">
-        Your areas: <span className="text-white">{profile.skill_areas.join(", ") || "–"}</span>
+        <ProfileAreas areas={areas} />
         {" · "}capacity {profile.capacity}
         {!profile.active && " · not taking new reviews"}
       </p>
@@ -136,7 +186,7 @@ export default function ScreenerView() {
           </Button>
         )}
         <Button size="sm" variant="secondary" onClick={() => setView("profile")}>
-          Edit my profile
+          Edit availability
         </Button>
         <Button size="sm" variant="secondary" onClick={reload}>
           Refresh

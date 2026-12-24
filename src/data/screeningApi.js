@@ -115,6 +115,24 @@ export async function saveMyScreenerProfile({ skillAreas, capacity, active }) {
   return data;
 }
 
+/**
+ * Profile -> CV screening: set the areas of my screener profile. Does nothing
+ * for people who aren't screeners (any more).
+ */
+export async function updateMyScreenerAreas(skillAreas) {
+  const userId = await currentUserId();
+  const { error } = await supabase
+    .from("screening_screeners")
+    .update({ skill_areas: skillAreas })
+    .eq("user_id", userId);
+
+  // 42501 = no screening rights any more; the areas are not used then.
+  if (error && error.code !== "42501") {
+    logger.error("Error updating screener areas:", error);
+    throw error;
+  }
+}
+
 /* -------------------------------------------------------
    MY HARD-SKILL QUEUE
 ------------------------------------------------------- */

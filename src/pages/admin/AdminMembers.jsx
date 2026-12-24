@@ -1,6 +1,6 @@
 // src/pages/admin/AdminMembers.jsx
-// Member registry: Teams / Memberships / Directory tabs, each with its
-// own editor. The active tab lives in ?tab= so reloads and links keep it.
+// Member registry: Teams / Memberships / Directory tabs, each with its own
+// editor, plus CVs (Board + full admins). The active tab lives in ?tab= so reloads and links keep it.
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AdminLayout from "@components/admin/AdminLayout";
@@ -9,11 +9,14 @@ import AdminTabs, { AdminTabPanel } from "@components/admin/AdminTabs";
 import TeamsTab from "@components/admin/members/TeamsTab";
 import MembershipsTab from "@components/admin/members/MembershipsTab";
 import DirectoryTab from "@components/admin/members/DirectoryTab";
+import CvsTab from "@components/admin/members/CvsTab";
 import { useAsyncData } from "@hooks/useAsyncData";
 import { useEnumOptions } from "@hooks/useEnumOptions";
 import { useAdminAccess } from "@hooks/useAdminAccess";
 import {
+  adminFetchMemberCvs,
   adminFetchMembersRegistry,
+  fetchCanSeeAllCvs,
   ENUM_TYPES,
   MEMBER_STATUS_ACTIVE,
   MEMBER_STATUS_DELETED,
@@ -27,6 +30,11 @@ const TEAM_SCOPE_TAB_IDS = ["teams"];
 const TAB_ALIASES = { status: "directory" };
 const ID_PREFIX = "members";
 const EMPTY_REGISTRY = { members: [], projects: [], departments: [] };
+
+// { cvs: null } = this viewer doesn't get the CVs tab.
+async function loadCvs() {
+  return { cvs: (await fetchCanSeeAllCvs()) ? await adminFetchMemberCvs() : null };
+}
 
 export default function AdminMembers() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -48,10 +56,23 @@ export default function AdminMembers() {
     [isAdmin],
     { errorMessage: "Failed to load members. Has the member_status migration been applied?" },
   );
+  const {
+    data: cvData,
+    loading: cvLoading,
+    error: cvError,
+    reload: reloadCvs,
+  } = useAsyncData(loadCvs, [], { errorMessage: "Failed to load CVs." });
+  const cvs = cvData?.cvs ?? null;
   const registry = data ?? EMPTY_REGISTRY;
   const { members, access } = registry;
   const isTeamScope = access?.scope !== "full";
-  const allowedTabIds = isTeamScope ? TEAM_SCOPE_TAB_IDS : TAB_IDS;
+  const allowedTabIds = useMemo(
+    () => [
+      ...(isTeamScope ? TEAM_SCOPE_TAB_IDS : TAB_IDS),
+      ...(cvs ? ["cvs"] : []),
+    ],
+    [isTeamScope, cvs],
+  );
   const activeTab = allowedTabIds.includes(requestedTab)
     ? requestedTab
     : allowedTabIds[0];
@@ -70,9 +91,10 @@ export default function AdminMembers() {
         count: roster.filter((m) => m.memberships.length > 0).length,
       },
       { id: "directory", label: "Directory", count: roster.length },
+      { id: "cvs", label: "CVs", count: cvs?.length },
     ];
     return all.filter((tab) => allowedTabIds.includes(tab.id));
-  }, [members, allowedTabIds]);
+  }, [members, allowedTabIds, cvs]);
 
   const changeTab = (tabId) => {
     setSuccessMsg("");
@@ -91,6 +113,7 @@ export default function AdminMembers() {
     setActionError("");
     setSuccessMsg(message);
     reload();
+    reloadCvs();
   };
 
   const handleError = (message) => {
@@ -111,7 +134,7 @@ export default function AdminMembers() {
       title="Members"
       description="Team rosters, club memberships and member status. Changes here are internal; only names, photos and memberships of non-deleted members appear on the public site."
     >
-      <AdminBanner message={error || actionError} />
+      <AdminBanner message={error || actionError || cvError} />
       <AdminBanner message={successMsg} tone="success" />
       {data && isTeamScope && (
         <p className="mb-4 text-sm text-white/60">
@@ -131,13 +154,16 @@ export default function AdminMembers() {
 
       {/* Keep showing the previous data while a save-triggered reload runs. */}
       {/* Don't render a tab until we know which ones this admin may see. */}
-      {loading && !data ? (
+      {(loading && !data) || (cvLoading && !cvData) ? (
         <p className="text-sm text-white/60">Loading…</p>
       ) : (
         <AdminTabPanel id={activeTab} idPrefix={ID_PREFIX}>
           {activeTab === "teams" && <TeamsTab {...tabProps} />}
           {activeTab === "memberships" && <MembershipsTab {...tabProps} />}
           {activeTab === "directory" && <DirectoryTab {...tabProps} />}
+          {activeTab === "cvs" && (
+            <CvsTab cvs={cvs} onSaved={handleSaved} onError={handleError} />
+          )}
         </AdminTabPanel>
       )}
     </AdminLayout>
